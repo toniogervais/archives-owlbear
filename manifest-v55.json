@@ -4,11 +4,11 @@
   "manifest_version": 1,
   "description": "Archives privées du MJ, vue joueur et bibliothèque de documents, sons et vidéos avec révélation choisie.",
   "icon": "https://toniogervais.github.io/archives-owlbear/icon-archives-v43.svg",
-  "background_url": "https://toniogervais.github.io/archives-owlbear/background-v72.html?v=4740",
+  "background_url": "https://toniogervais.github.io/archives-owlbear/background-v72.html?v=4731",
   "action": {
     "title": "Les Archives",
     "icon": "https://toniogervais.github.io/archives-owlbear/icon-archives-v43.svg",
-    "popover": "https://toniogervais.github.io/archives-owlbear/index-v72.html?v=4740",
+    "popover": "https://toniogervais.github.io/archives-owlbear/index-v72.html?v=4731",
     "width": 360,
     "height": 240
   }

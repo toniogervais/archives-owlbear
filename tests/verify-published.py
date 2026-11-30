@@ -22,9 +22,9 @@ def check(path):
     expected = hashlib.sha256(Path(path).read_bytes()).digest()
     url = BASE + urllib.parse.quote(path) + "?published=" + revision[:16]
     last = ""
-    for attempt in range(12):
+    for attempt in range(24):
         try:
-            request = urllib.request.Request(url, headers={"Cache-Control": "no-cache", "User-Agent": "Archives-release-verification"})
+            request = urllib.request.Request(url + "&attempt=" + str(attempt), headers={"Cache-Control": "no-cache", "User-Agent": "Archives-release-verification"})
             with urllib.request.urlopen(request, timeout=25) as response:
                 actual = hashlib.sha256(response.read()).digest()
             if actual == expected:

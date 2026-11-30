@@ -1,5 +1,5 @@
 // Only the loopback dashboard that opened this MJ window can grant control.
-import {autoLinkProtocol as protocol, validLocalBridgeOrigin, validSession, sameSession, isLocalVideoCommand} from './protocol.mjs?v=4740';
+import {autoLinkProtocol as protocol, validLocalBridgeOrigin, validSession, sameSession, isLocalVideoCommand} from './protocol.mjs?v=4731';
 
 export function mainRemote({isGM, onState, onSession}) {
   const opener=window.opener, challenge=crypto.randomUUID(), pending=new Map();
