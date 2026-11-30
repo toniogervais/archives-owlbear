@@ -1,7 +1,9 @@
-import {hasRoll, topicsOf} from './themes.mjs?v=145';
-import {normalize} from './model.mjs?v=145';
-import {matchFacet,quickEquipmentFacet} from './catalog.mjs?v=145';
+import {hasRoll, topicsOf} from './themes.mjs?v=147';
+import {normalize} from './model.mjs?v=147';
+import {matchFacet,quickEquipmentFacet} from './catalog.mjs?v=147';
 
+const collator=new Intl.Collator('fr'),metaCache=new WeakMap();
+function searchMeta(e){const key=JSON.stringify([e._title,e.tags]);let entry=metaCache.get(e);if(entry?.key!==key){entry={key,words:e._title.split(/[^\p{L}]+/u),tags:new Set((e.tags||[]).map(t=>queryWords(t).join(' ')))};metaCache.set(e,entry);}return entry;}
 const EXTRA={pv:['moniteur','dommages','blessures'],armure:['armure','armor','defensif'],initiative:['initiative','i/di'],piratage:['piratage','hacking','pirater','matrice'],pirater:['piratage','hacking','hacker'],drone:['drone','drones'],pnj:['npc','pnj','professionnalisme'],recharger:['recharger','recharge','chargeur'],tirer:['tir','tirer','attaque','firearms'],soigner:['soins','soigner','guerison','premiers','healing','medikit'],blesse:['blesse','blessures','dommages'],bete:['creature','bete'],saignement:['saignement','bleeding'],crocheter:['crocheter','crochetage','serrure'],esquiver:['esquiver','esquive','defense','dodge'],negocier:['negocier','negociation','influence'],discretement:['furtivite','discretion','se faufiler'],grimper:['escalade','escalader'],frapper:['frapper','combat rapproche','melee'],courir:['sprinter','sprint','course'],pistolet:['pistolet','pistols'],fusil:['fusil','rifle'],soin:['soins','soigner','guerison'],'pigeon brouilleur':['pigeon bruyant','noise pigeon']};
 const STOP=new Set('a au aux avec ce cet cette ces c est dans de des du d en et faire faut il je jet jets le les la l mon ma mes ne on ou par pas pour qu que quel quelle quels quelles qui sa se ses son sur tel tels un une vous comment dois doit situation situations'.split(' '));
 export function queryWords(query){return normalize(query).replace(/[^\p{L}\p{N}+/×-]+/gu,' ').split(/\s+/).filter(w=>w&&!STOP.has(w));}
@@ -47,13 +49,13 @@ export function searchEntries(entries,{query='',kind='',topic='',source='',edgeC
  const candidates=entries.filter(e=>!(kind&&(kind==='indexed'?!e.sourceOnly:kind==='rolls'?!hasRoll(e):kind==='dice'?!(hasRoll(e)||e.kind==='skillguide'):e.kind!==kind)||topic&&!(e._topics||topicsOf(e)).includes(topic)||source&&e.source!==source||edgeCost&&!edgeCostMatches(e,edgeCost)||favorites&&!favorites.has(e.id)||category&&e.category!==category&&e.habitat!==category&&!(e.path||[]).some(p=>normalize(p)===normalize(category))||practicalOnly&&!e.summary&&!e.attributes&&!e.fields?.length||!matchFacet(e,{kind,topic,family,subcategory})));
  function collect(fuzzy=false){
   for(const e of candidates){
-   if(gs.some(g=>!g.some(w=>e._text.includes(w)||e._title.includes(w)||fuzzy&&e._title.split(/[^\p{L}]+/u).some(t=>nearWord(w,t)))))continue;
-   const score=(q&&e._title===q?1200:0)+(meaning&&e._title.includes(meaning)?260:0)+(q&&e._title.startsWith(q)?220:0)+gs.reduce((s,g)=>s+(g.some(w=>e._title.includes(w))?40:g.some(w=>e._tags?.includes(w))?28:1),0)+(meaning&&(e.tags||[]).some(t=>queryWords(t).join(' ')===meaning)?200:0)+(e.kind==='roll'? -18:0)+(e.procedure?90:0)+(e.summary?45:0)+(e.attributes?35:0)+(e.fields?.length?8:0)+(e.kind==='page'?-65:0);
+   if(gs.some(g=>!g.some(w=>e._text.includes(w)||e._title.includes(w)||fuzzy&&searchMeta(e).words.some(t=>nearWord(w,t)))))continue;
+   const score=(q&&e._title===q?1200:0)+(meaning&&e._title.includes(meaning)?260:0)+(q&&e._title.startsWith(q)?220:0)+gs.reduce((s,g)=>s+(g.some(w=>e._title.includes(w))?40:g.some(w=>e._tags?.includes(w))?28:1),0)+(meaning&&searchMeta(e).tags.has(meaning)?200:0)+(e.kind==='roll'? -18:0)+(e.procedure?90:0)+(e.summary?45:0)+(e.attributes?35:0)+(e.fields?.length?8:0)+(e.kind==='page'?-65:0);
    results.push({entry:e,score});
   }
  }
  collect();let corrected=false;if(!results.length&&gs.some(g=>g[0].length>=5)){collect(true);corrected=results.length>0;}
- results.sort((a,b)=>q?(b.score-a.score||(a.entry.title||a.entry.name).localeCompare(b.entry.title||b.entry.name,'fr')||a.entry.page-b.entry.page):((a.entry.title||a.entry.name).localeCompare(b.entry.title||b.entry.name,'fr')||a.entry.source.localeCompare(b.entry.source,'fr')||a.entry.page-b.entry.page));
+ results.sort((a,b)=>q?(b.score-a.score||collator.compare(a.entry.title||a.entry.name,b.entry.title||b.entry.name)||a.entry.page-b.entry.page):(collator.compare(a.entry.title||a.entry.name,b.entry.title||b.entry.name)||collator.compare(a.entry.source,b.entry.source)||a.entry.page-b.entry.page));
  // Browse without a typed query: interleave items across families/types.
  // This avoids presenting only the first 75 alphabetic AK/crossbow variants.
  if(!q&&kind==='equipment'){

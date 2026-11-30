@@ -1,3 +1,4 @@
+import {ownedChangeGuard} from '../performance/owned-changes.mjs?v=4740';
 import OBR, { buildImage, buildImageUpload } from "../../assets/owlbear-transfer-sdk-v55.mjs";
 import { localRoom } from "../v57/room.mjs?v=4590";
 import {isPacket,packet,validRoomId,validSession} from "../v56/link.mjs?v=4590";
@@ -15,6 +16,7 @@ export async function installArtworkTransfers() {
   let refreshQueue = Promise.resolve();
   let commands = Promise.resolve(), renders = Promise.resolve(), syncTimer;
   const locals = new Map();
+  const sharedChanges=ownedChangeGuard(assetKey),localChanges=ownedChangeGuard(assetKey);
   const expectedLocalRemovals = new Set(),expectedSharedRemovals = new Set();
   const deleted = new Map();
   const offs = [];
@@ -464,6 +466,7 @@ export async function installArtworkTransfers() {
     }).catch(console.warn);
   });
   offs.push(OBR.scene.items.onChange(value => {
+    if(!sharedChanges.changed(value)&&!expectedSharedRemovals.size)return;
     value.forEach(item=>captureLabel(item,items.find(before=>before.id===item.id)));
     const ids=new Set(value.map(item=>item.id));
     for(const before of items)if(!ids.has(before.id)){
@@ -517,6 +520,7 @@ export async function installArtworkTransfers() {
   }));
   offs.push(OBR.scene.local.onChange(value => {
     if (role !== "GM" || closed) return;
+    if(!localChanges.changed(value)&&!expectedLocalRemovals.size)return;
     const ids=new Set(value.map(item=>item.id)),expected=new Set();
     for(const id of expectedLocalRemovals)if(!ids.has(id)){expected.add(id);expectedLocalRemovals.delete(id);}
     for(const [id,before] of locals)if(!ids.has(id)&&!expected.has(id))nativeDeletion(records.find(record=>record.id===id),before.metadata?.[assetKey]?.version);
@@ -540,11 +544,11 @@ export async function installArtworkTransfers() {
       void queueRender().catch(console.warn);
     scheduleSync();
   }));
-  offs.push(OBR.scene.onReadyChange(() => { void refresh().catch(console.warn); }));
-  offs.push(OBR.scene.onMetadataChange(() => { void refresh().catch(console.warn); }));
+  offs.push(OBR.scene.onReadyChange(() => { sharedChanges.reset();localChanges.reset();void refresh().catch(console.warn); }));
+  offs.push(OBR.scene.onMetadataChange(data => { if((data?.[sceneKey]||"")!==scene)void refresh().catch(console.warn); }));
   offs.push(OBR.player.onChange(player => {
     if (player.role === role) return;
-    role = player.role;
+    role = player.role;sharedChanges.reset();localChanges.reset();
     expectedSharedRemovals.clear();expectedLocalRemovals.clear();
     generation++;
     records = [];

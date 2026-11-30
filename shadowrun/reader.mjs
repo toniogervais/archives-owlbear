@@ -1,5 +1,5 @@
-import {normalize} from './model.mjs?v=145';
-import {printedHeadingBoundary} from './source-headings.mjs?v=145';
+import {normalize} from './model.mjs?v=147';
+import {printedHeadingBoundary} from './source-headings.mjs?v=147';
 
 const escape=s=>s.replace(/[.*+?^$()|[\]{}\\]/g,'\\$&');
 const comparable=s=>normalize(s).replace(/\s*\([il]\)$/,'');

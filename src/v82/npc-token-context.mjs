@@ -61,7 +61,9 @@ export async function installNpcTokenContext(){
   }
   // La sélection du token ne doit jamais ouvrir automatiquement la fiche.
   // Écouter seulement le rôle pour créer/retirer la commande du menu MJ.
-  const off=OBR.player.onChange(()=>{
+  let observedRole=await OBR.player.getRole();
+  const off=OBR.player.onChange(player=>{
+    if(typeof player.role!=='string'||player.role===observedRole)return;observedRole=player.role;
     void refresh().catch(error=>console.warn('Menu privé Owlbear',error));
   });
   window.addEventListener('pagehide',()=>{

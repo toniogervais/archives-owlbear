@@ -1,14 +1,14 @@
 {
   "name": "Calibrateur V3.8 — Sur la scène",
-  "version": "3.8.0",
+  "version": "3.8.1",
   "manifest_version": 1,
   "description": "Mesure directement dans la scène, repères locaux MJ et calibrage natif.",
   "icon": "https://toniogervais.github.io/archives-owlbear/calibrateur-v380/ruler.svg",
-  "background_url": "https://toniogervais.github.io/archives-owlbear/calibrateur-v380/background.html",
+  "background_url": "https://toniogervais.github.io/archives-owlbear/calibrateur-v380/background.html?v=381",
   "action": {
     "title": "Aide calibrateur V3.8",
     "icon": "https://toniogervais.github.io/archives-owlbear/calibrateur-v380/ruler.svg",
-    "popover": "https://toniogervais.github.io/archives-owlbear/calibrateur-v380/index.html",
+    "popover": "https://toniogervais.github.io/archives-owlbear/calibrateur-v380/index.html?v=381",
     "width": 320,
     "height": 390
   }

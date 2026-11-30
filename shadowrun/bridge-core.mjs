@@ -1,4 +1,4 @@
-import {NAMESPACE,safeCart,mergeInventory,updateNpcSheetRecord} from './model.mjs?v=143';
+import {NAMESPACE,safeCart,mergeInventory,updateNpcSheetRecord} from './model.mjs?v=147';
 const ASSET='fr.archives-imaginaire.bridge/artwork-v58';const SCENE='fr.archives-imaginaire.bridge/scene-key';
 export function createBridge(obr,storage,equipment){
  let active=true;let sequence=Promise.resolve(),identitySequence=Promise.resolve();
@@ -39,7 +39,7 @@ export function createBridge(obr,storage,equipment){
   if(!available())return ()=>{};let installed=false,tail=Promise.resolve();
   const menu={id:NAMESPACE+'/inventory-menu',icons:[{icon:new URL('./icon.svg',import.meta.url).href,label:'Équipement Shadowrun',filter:{roles:['GM'],min:1,max:1,every:[{key:'layer',value:'CHARACTER'}]}}],onClick:async ({items})=>{try{if(await role()!=='GM'||items.length!==1)return;const url=new URL('./index.html',import.meta.url);url.searchParams.set('tab','mj');url.searchParams.set('token',items[0].id);await obr.modal.open({id:NAMESPACE+'/inventory',url:url.href,width:1080,height:760});}catch(e){await obr.notification.show(e.message,'WARNING');}}};
   async function reconcile(){if(!active)return;if(await role()==='GM'){if(!installed){await obr.contextMenu.create(menu);installed=true;}}else if(installed){await obr.contextMenu.remove(menu.id);installed=false;}}
-  const refresh=()=>{tail=tail.catch(()=>{}).then(reconcile);void tail.catch(()=>{});};const off=obr.player.onChange(refresh);await reconcile();return ()=>{off?.();active=false;void tail.finally(()=>installed?obr.contextMenu.remove(menu.id):undefined).catch(()=>{});};
+  const refresh=()=>{tail=tail.catch(()=>{}).then(reconcile);void tail.catch(()=>{});};let observedRole=await role();const off=obr.player.onChange(player=>{if(typeof player.role!=='string'||player.role===observedRole)return;observedRole=player.role;refresh();});await reconcile();return ()=>{off?.();active=false;void tail.finally(()=>installed?obr.contextMenu.remove(menu.id):undefined).catch(()=>{});};
  }
  return {available,role,tokens,read,transfer,remove,replace,installMenu,context,close(){active=false;}};
 }

@@ -33,6 +33,7 @@ export async function installMainPublicHost(OBR) {
     if(!closed&&data?.type==='room-ready'&&latest)void OBR.player.getRole().then(role=>{if(role==='GM'&&!closed)channel.postMessage({type:'published',payload:latest})});
   };
   window.addEventListener('message',receive);announce();
-  const timer=setInterval(announce,1000),off=OBR.player.onChange(player=>{if(player.role==='GM'){session=crypto.randomUUID();connected=false;announce()}});
+  let observedRole='GM';
+  const timer=setInterval(announce,1000),off=OBR.player.onChange(player=>{if(typeof player.role!=='string'||player.role===observedRole)return;observedRole=player.role;if(player.role==='GM'){session=crypto.randomUUID();connected=false;announce()}});
   window.addEventListener('pagehide',()=>{closed=true;clearInterval(timer);for(const entry of pending.values())clearTimeout(entry.timer);pending.clear();off?.();channel.close();window.removeEventListener('message',receive)},{once:true});
 }

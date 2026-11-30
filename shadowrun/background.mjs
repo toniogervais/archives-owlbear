@@ -1,2 +1,2 @@
-import {bridge,ready} from './bridge.mjs?v=143';
+import {bridge,ready} from './bridge.mjs?v=147';
 if(await ready()){const b=bridge([]);const cleanup=await b.installMenu();window.addEventListener('pagehide',cleanup,{once:true});}

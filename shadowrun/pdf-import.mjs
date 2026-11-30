@@ -1,5 +1,5 @@
 // Book bytes are read on the device. No PDF or extracted text is uploaded.
-import {extractHeadingLines} from './source-headings.mjs?v=145';
+import {extractHeadingLines} from './source-headings.mjs?v=147';
 let pdfModule;
 export async function readBookPdf(file,book,onProgress=()=>{}){
  if(!file||!book)throw Error('Choisis le PDF de cet ouvrage.');

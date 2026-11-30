@@ -1,0 +1,30 @@
+{
+  "entries": 4414,
+  "searchesPerRun": 36,
+  "runs": [
+    {
+      "beforeMs": 240.97190899999998,
+      "afterMs": 162.02084400000012
+    },
+    {
+      "beforeMs": 227.22494699999993,
+      "afterMs": 154.885538
+    },
+    {
+      "beforeMs": 248.24201900000003,
+      "afterMs": 160.85158899999988
+    },
+    {
+      "beforeMs": 240.14095799999996,
+      "afterMs": 157.05058099999997
+    },
+    {
+      "beforeMs": 232.87324200000012,
+      "afterMs": 155.53802700000006
+    }
+  ],
+  "beforeMedianMs": 240.14095799999996,
+  "afterMedianMs": 157.05058099999997,
+  "changePercent": -34.600668578993506,
+  "note": "Node CPU comparison; no FPS, GPU or user-device measurement."
+}

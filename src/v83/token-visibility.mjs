@@ -48,7 +48,8 @@ export async function installTokenVisibilityMenu(){
   function refresh(){
     queue=queue.catch(()=>{}).then(reconcile);return queue;
   }
-  const off=OBR.player.onChange(()=>{void refresh().catch(console.warn);});
+  let observedRole=await OBR.player.getRole();
+  const off=OBR.player.onChange(player=>{if(typeof player.role!=='string'||player.role===observedRole)return;observedRole=player.role;void refresh().catch(console.warn);});
   window.addEventListener('pagehide',()=>{
     closed=true;off?.();
     void queue.finally(()=>registered?OBR.contextMenu.remove(menuId):undefined).catch(()=>{});

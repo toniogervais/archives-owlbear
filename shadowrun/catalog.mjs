@@ -1,5 +1,5 @@
-import {normalize} from './model.mjs?v=143';
-import {THEMES,topicOf,topicsOf,hasRoll} from './themes.mjs?v=143';
+import {normalize} from './model.mjs?v=147';
+import {THEMES,topicOf,topicsOf,hasRoll} from './themes.mjs?v=147';
 
 export const KIND_NAMES={rule:'Règles',indexed:'Rubriques des livres',action:'Actions',edgeaction:'Actions d’Atout',edgeboost:'Bonus d’Atout',roll:'Jets',dice:'Jets D6',skillguide:'Compétence',equipment:'Équipement',npc:'PNJ',creature:'Bestiaire',reference:'Références',page:'Pages'};
 export const EQUIPMENT_ORDER=['Armes','Munitions et explosifs','Armures et protections','Modifications et accessoires','Augmentations','Matrice et logiciels','Véhicules','Drones','Équipement général','Matériel magique','PACKs','Équipement pour créatures'];
@@ -126,7 +126,13 @@ function themeFacet(e){
  const subcategory=useful.length>1?useful[useful.length-1]:KIND_NAMES[e.kind]||'Rubriques';
  return {family,subcategory};
 }
+const classificationCache=new WeakMap();
 export function classifyEntry(e){
+ const key=JSON.stringify([e.kind,e.name,e.title,e.category,e.habitat,e.path,e.topic,e.tags,e.sourceOnly,e.source,e.page,e.printedPage]),known=classificationCache.get(e);
+ if(known?.key===key)return {...known.value};
+ const value=classifyUncached(e);classificationCache.set(e,{key,value});return {...value};
+}
+function classifyUncached(e){
  if(e.kind==='edgeaction'||e.kind==='edgeboost')return {family:e.category||'Système de jeu',subcategory:e.path?.at(-1)||e.category||'Atout'};
  if(e.kind==='equipment')return {family:e.category||'Équipement général',subcategory:equipmentSub(e)};
  if(e.kind==='creature')return {family:e.habitat||'Habitats non précisés',subcategory:usefulLast(e)==='Généralités'?'Créatures':usefulLast(e)};
