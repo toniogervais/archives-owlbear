@@ -24,7 +24,7 @@ Le test envoie 100 positions successives sans reconstruire les modèles, vérifi
 
 ## Validation et limites
 
-`npm test` : 300 tests réussis, puis vérification syntaxique. `npm run test:sr6` : 82 tests réussis. Contrôle Chrome du Compendium : chargement, recherche Ares Predator et ouverture de sa fiche avec catégorie, caractéristiques et références. BMS/Astral : 94 tests dans leur dépôt ; contrôles Chrome avec SDK réel et hôtes de scène simulés.
+`npm test` : 301 tests réussis, puis vérification syntaxique. `npm run test:sr6` : 82 tests réussis. Contrôle Chrome du Compendium : chargement, recherche Ares Predator et ouverture de sa fiche avec catégorie, caractéristiques et références. BMS/Astral : 94 tests dans leur dépôt ; contrôles Chrome avec SDK réel et hôtes de scène simulés.
 
 Aucune salle Owlbear authentifiée, tablette Android réelle ou machine utilisateur peu puissante n’a été mesurée. Le gain dépend de la scène, du GPU, de la mémoire et des effets cumulés. Les effets complexes couvrant tout l’écran conservent leur coût graphique. L’objectif est de supprimer les calculs, copies et communications inutiles en conservant les résultats ; aucune fluidité universelle n’est annoncée.
 

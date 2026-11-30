@@ -46,3 +46,8 @@ test('Main image requests accept results only from the authorized room, source a
   w.dispatchEvent(new w.MessageEvent('message',{source:background,origin:w.location.origin,data:packet}));assert.equal((await result).publication,'chosen-image');
  }finally{w.close()}
 });
+
+test('the second-screen launcher uses the same release as the extension',()=>{
+ const release=require('../package.json').version.replaceAll('.','');
+ assert.ok(html.includes('baseUrl + "?ro=1&v='+release+'"'),'second screen must load the current player application');
+});
