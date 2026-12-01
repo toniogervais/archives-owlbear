@@ -1,0 +1,8 @@
+{
+  "name": "Mobilité tactique V8.1",
+  "version": "8.1.0",
+  "manifest_version": 1,
+  "description": "Jauge de distance restante, préparation/combat, course Shadowrun et réglages MJ.",
+  "icon": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/mobility-v8.svg",
+  "background_url": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/index-v8-1.html?bg=1"
+}
