@@ -1,0 +1,238 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mobilité tactique V8.2</title><style>
+:root{color-scheme:dark;font:14px system-ui,sans-serif;color:#eef3f8;background:#182330}*{box-sizing:border-box}body{margin:0;padding:10px}body.bg{display:none}h2{font-size:15px;margin:0 0 7px}small,label{color:#aab8c7;font-size:12px}button,input,select{font:inherit;color:#eef3f8;background:#263749;border:1px solid #43586b;border-radius:7px;padding:8px;min-height:36px}button{cursor:pointer;touch-action:manipulation}button:disabled{opacity:.42}button.on{border-color:#76e0cc;background:#1f6259}button.danger{color:#ffc0c0}input,select{width:100%;margin-top:3px}label{display:block}.row{display:flex;gap:6px;margin:7px 0}.row>*{flex:1}.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.num{font-size:23px;font-weight:700;color:#76e0cc}.warn{color:#ffcb90;font-size:12px;margin:4px 0}.bar{height:6px;border-radius:6px;background:#3a4958;overflow:hidden}.bar i{display:block;background:#76e0cc;height:100%}details{margin-top:8px}summary{cursor:pointer}form{margin-top:8px}p{margin:6px 0}
+</style></head><body><div id="app">Connexion à Owlbear…</div><div id="status" class="warn"></div><script type="module">
+import OBR,{buildLabel,buildLine} from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
+
+const BASE="https://toniogervais.github.io/archives-owlbear/mobilite-v1/", ICON=BASE+"mobility-v8.svg", GEAR=BASE+"settings-v3.svg", LOCKICON=BASE+"combat-v8.svg";
+const EPS=1e-6, KEY="fr.archives.mobilite.v1", INIT="rodeo.owlbear.initiative-tracker/metadata", CMD=KEY+"/v82/cmd", LOCAL=KEY+"/v82/local", MODE=KEY+"/pointer-v82", TOOL=KEY+"/tool-v82", MAIN=KEY+"/move-v82", SCENEKEY=KEY+"/scene-mode", POINTER="rodeo.owlbear.tools/pointer", LABEL=KEY+"/label";
+const st=i=>i.metadata?.[KEY], ini=i=>i.metadata?.[INIT], token=i=>i?.type==="IMAGE"&&i.layer==="CHARACTER"&&!i.attachedTo, p=i=>({x:i.position.x,y:i.position.y}), same=(a,b)=>a&&b&&Math.hypot(a.x-b.x,a.y-b.y)<EPS, cap=s=>s.mode==="walk"?s.walk:s.mode==="run"?s.run+Math.max(0,Number(s.hits)||0)*Math.max(0,Number(s.runPer??1)||0):0, remain=s=>Math.max(0,cap(s)-s.used), fmt=x=>Number(x||0).toLocaleString("fr-FR",{maximumFractionDigits:2});
+function factor(dpi,scale){const m=String(scale).trim().match(/^([0-9]+(?:[.,][0-9]+)?)\s*(.*)$/);if(!m||!(dpi>0))return 0;const units={"m":1,"mètre":1,"mètres":1,"meter":1,"meters":1,"metre":1,"metres":1,"ft":.3048,"feet":.3048,"foot":.3048,"'":.3048,"cm":.01,"km":1000,"yd":.9144};return (units[m[2].trim().toLowerCase()]||0)*Number(m[1].replace(",","."))/dpi}
+function activeOf(xs){const tracked=xs.filter(i=>ini(i)&&typeof ini(i).active==="boolean");const current=tracked.find(i=>ini(i).active);const manual=xs.find(i=>st(i)?.manual);return current?{id:current.id,gated:true}:manual?{id:manual.id,gated:true}:{id:null,gated:tracked.length>0}}
+function allowed(i,t){return !t.gated||t.id===i.id}
+function fresh(s,position){return {...s,used:0,mode:null,hits:0,anchor:{...position},origin:{...position},lastStart:{...position},lastDistance:0,rev:(s.rev||0)+1}}
+function calc(s,to,f){const a=s.anchor,d=Math.hypot(to.x-a.x,to.y-a.y)*f,r=remain(s);if(!f||!s.mode||d<EPS||r<EPS)return {to:{...a},used:s.used,requested:d};const n=Math.min(d,r),k=n/d;return {to:{x:a.x+(to.x-a.x)*k,y:a.y+(to.y-a.y)*k},used:s.used+n,requested:d}}
+function finalMove(s,to,f){const o=calc(s,to,f),n=o.used-s.used;if(n+EPS<(s.min||0)&&n+EPS<remain(s))return {to:{...s.anchor},used:s.used,requested:o.requested};return o}
+// Accumulate the accepted path, not displacement from the start. Only committed segments
+// consume the available budget; once exhausted the position cannot change until reset/undo.
+const MAX_PATH_POINTS=20000;
+function pathStep(s,out,to,scale){
+ if(!scale||!s.mode||!to||!Number.isFinite(to.x)||!Number.isFinite(to.y))return out;
+ const r=Math.max(0,cap(s)-out.used),a=out.to,d=Math.hypot(to.x-a.x,to.y-a.y)*scale;
+ if(r<=EPS||d<=EPS)return out;
+ const n=Math.min(r,d),k=n/d;
+ return {to:{x:a.x+(to.x-a.x)*k,y:a.y+(to.y-a.y)*k},used:Math.min(cap(s),out.used+n),requested:(out.requested||0)+d};
+}
+function pathResult(s,path,scale){
+ if(!Array.isArray(path)||path.length>MAX_PATH_POINTS||!path.every(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)))return null;
+ let out={to:{...s.anchor},used:s.used,requested:0};
+ for(const point of path){out=pathStep(s,out,point,scale);if(cap(s)-out.used<=EPS)break}
+ const n=out.used-s.used;
+ if(n+EPS<(s.min||0)&&n+EPS<remain(s))return {to:{...s.anchor},used:s.used,requested:out.requested};
+ return out;
+}
+function undo(s){return {...s,anchor:{...s.origin},lastStart:{...s.origin},lastDistance:0,used:0,rev:(s.rev||0)+1}}
+
+const q=new URLSearchParams(location.search),bg=q.has("bg"),$=id=>document.getElementById(id),esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+if(bg)document.body.classList.add("bg");
+let scenePrep=false,runDraft=null,committing=new Set(),pendingCommits=new Map(), xs=[],party=[],role="",me="",conn="",ready=false,f=0,dpi=100,scale="",epoch=0,selection=[],chosen=q.get("id")||"",editing=false,seq=Promise.resolve(),leader=false,reconTimer=null,lastSig="",labelTimer=null,labels=new Map(),drag=null,modeActive=false,lastPreview=0,previewSeq=Promise.resolve();
+const get=id=>xs.find(i=>i.id===id), turn=()=>activeOf(xs), owned=(i,id)=>!!st(i)&&!st(i).npc&&(!st(i).owner||st(i).owner===id), canSee=i=>role==="GM"||i.visible, eligible=i=>!scenePrep&&st(i)?.enabled&&allowed(i,turn())&&canSee(i)&&(role==="GM"||owned(i,me));
+let lastNotice="",noticeAt=0;function say(x){if(!bg)$("status").textContent=x;else{const msg=String(x);if(msg===lastNotice&&Date.now()-noticeAt<4000)return;lastNotice=msg;noticeAt=Date.now();OBR.notification.show(msg).catch(()=>{})}}
+function queue(fn){seq=seq.then(fn).catch(e=>{console.warn("Mobilité V8",e);say(e.message||e)});return seq}
+function elect(){leader=role==="GM"&&[conn,...party.filter(p=>p.role==="GM").map(p=>p.connectionId)].filter(Boolean).sort()[0]===conn}
+function lock(i,s,want){if(want){if(!i.locked){i.locked=true;s.ownLock=true}}else if(s.ownLock){i.locked=false;s.ownLock=false}}
+function syncLock(i,s){lock(i,s,Boolean(!scenePrep&&s.enabled&&(s.turnActive===false||s.mode&&remain(s)<EPS)))}
+function needs(i,t){const s=st(i);return token(i)&&s?.enabled&&s.anchor&&(!s.origin||s.turnActive!==allowed(i,t)||!same(s.anchor,i.position)||Boolean((s.turnActive===false||s.mode&&remain(s)<EPS)&&!i.locked))}
+function sched(){if(!bg||!ready||!leader||!f||scenePrep)return;const t=turn();const ids=xs.filter(i=>needs(i,t)||st(i)?.manual&&ini(xs.find(j=>j.id===t.id)||{})?.active&&i.id!==t.id);const sig=ids.map(i=>i.id+":"+i.position.x+":"+i.position.y+":"+st(i)?.rev+":"+allowed(i,t)+":"+i.locked).sort().join("|");if(!sig){clearTimeout(reconTimer);reconTimer=null;lastSig="";return}if(sig===lastSig&&reconTimer!==null)return;lastSig=sig;clearTimeout(reconTimer);const e=epoch;reconTimer=setTimeout(()=>{reconTimer=null;queue(()=>reconcile(e))},450)}
+async function reconcile(e){if(!ready||e!==epoch||!leader||!f||scenePrep)return;const t=turn(),official=Boolean(ini(get(t.id)||{})?.active),ids=xs.filter(i=>!committing.has(i.id)&&(needs(i,t)||official&&st(i)?.manual&&i.id!==t.id)).map(i=>i.id);if(!ids.length)return;await OBR.scene.items.updateItems(ids,draft=>{for(const i of draft){const old=st(i);if(!old)continue;let s={...old,anchor:{...(old.anchor||p(i))},origin:{...(old.origin||old.anchor||p(i))}};if(official&&s.manual&&i.id!==t.id)s.manual=false;if(!s.enabled){i.metadata[KEY]=s;continue}const yes=allowed(i,t);
+if(s.turnActive!==yes){if(yes&&s.turnActive===false){i.position={...s.anchor};s=fresh(s,p(i));lock(i,s,false)}else if(!yes&&!same(s.anchor,i.position))i.position={...s.anchor};s.turnActive=yes}
+if(!same(s.anchor,i.position)){if(!yes){i.position={...s.anchor}}else if(!s.mode){s.anchor=p(i);s.origin=p(i);s.rev=(s.rev||0)+1;s.lastDistance=0}else{const o=finalMove(s,p(i),f);i.position=o.to;s.lastStart={...s.anchor};s.lastDistance=Math.max(0,o.used-s.used);s.anchor=o.to;s.used=o.used;s.rev=(s.rev||0)+1}}
+syncLock(i,s);i.metadata[KEY]=s}})}
+function send(kind,id,extra={}){const data={kind,id,...extra};if(bg&&leader)return queue(()=>cmd({connectionId:conn,data}));return OBR.broadcast.sendMessage(CMD,data,{destination:"ALL"})}
+function activate(id){return OBR.broadcast.sendMessage(LOCAL,{id},{destination:"LOCAL"})}
+async function cmd(ev){if(!leader||!ready)return;const d=ev.data||{},sender=ev.connectionId===conn?{id:me,role:"GM"}:party.find(x=>x.connectionId===ev.connectionId);if(!sender)return;const gm=sender.role==="GM",target=get(d.id),t=turn();if(!gm&&!["mode","undo","commit"].includes(d.kind))return;
+if(d.kind==="turn"&&gm&&!scenePrep&&token(target)&&st(target)){const official=Boolean(ini(target));const ids=xs.filter(i=>ini(i)||st(i)).map(i=>i.id);await OBR.scene.items.updateItems(ids,ds=>{for(const i of ds){if(ini(i))i.metadata[INIT]={...ini(i),active:official&&i.id===d.id};if(st(i)){let s={...st(i),manual:!official&&i.id===d.id,turnActive:i.id===d.id};if(i.id===d.id){s=fresh(s,p(i));lock(i,s,false)}else if(s.enabled&&!same(s.anchor,i.position))i.position={...s.anchor};syncLock(i,s);i.metadata[KEY]=s}}});return}
+if(["free","combat","toggle-scene"].includes(d.kind)&&gm){
+ const prep=d.kind==="toggle-scene"?!scenePrep:d.kind==="free";
+ if(prep===scenePrep)return;
+ scenePrep=prep;runDraft=null;for(const id of pendingCommits.keys())clearCommit(id);cancelDrag();clearTimeout(reconTimer);reconTimer=null;lastSig="";
+ await OBR.scene.setMetadata({[SCENEKEY]:{prep}});
+ const ids=xs.filter(i=>token(i)&&st(i)).map(i=>i.id);
+ if(ids.length)await OBR.scene.items.updateItems(ids,ds=>{for(const i of ds){let s={...st(i)};if(prep){lock(i,s,false)}else if(s.enabled){s=fresh({...s,turnActive:allowed(i,t)},p(i));syncLock(i,s)}i.metadata[KEY]=s}});
+ if(prep){try{await OBR.tool.activateTool(POINTER)}catch(e){console.warn(e)}}
+ scheduleLabels();say(prep?"Préparation · mobilité suspendue":"Combat · limites de déplacement actives");return
+}
+if(scenePrep&&["mode","undo","commit","turn"].includes(d.kind))return;
+if(!token(target))return;
+if(!gm&&(!target.visible||!owned(target,sender.id)||!allowed(target,t)||!st(target)?.enabled))return;
+await OBR.scene.items.updateItems([target.id],ds=>{for(const i of ds){let old=st(i),s=old?{...old,anchor:{...old.anchor},origin:{...(old.origin||old.anchor)}}:null;
+if(d.kind==="save"&&gm){const walk=Number(d.walk),run=Number(d.run),runPer=Number(d.runPer??1),min=Number(d.min),npc=d.owner==="__NPC__",owner=npc?"":String(d.owner||"");if(!f||![walk,run,runPer,min].every(n=>Number.isFinite(n)&&n>=0&&n<=100000)||run<walk||min>run)return;if(owner&&owner!==s?.owner&&!party.some(x=>x.id===owner&&x.role==="PLAYER"))return;if(!s)s=fresh({enabled:true,walk,run,min,owner,ownLock:false,turnActive:allowed(i,t)},p(i));s={...s,walk,run,runPer,min,owner,npc};if(s.mode==="run"&&d.hits!==undefined&&d.hits!==""){const hits=Number(d.hits);if(Number.isInteger(hits)&&hits>=0&&hits<=1000)s.hits=hits}s.rev=(s.rev||0)+1;syncLock(i,s);i.metadata[KEY]=s;continue}
+if(!s)continue;
+if(d.kind==="commit"){if(!allowed(i,t)||!s.enabled||!s.mode||!f)continue;if(d.rev!==s.rev||!same(d.anchor,s.anchor))continue;const out=pathResult(s,d.path,f);if(!out)continue;s={...s,lastStart:{...s.anchor},lastDistance:Math.max(0,out.used-s.used),anchor:out.to,used:out.used,rev:(s.rev||0)+1};i.position=out.to;syncLock(i,s);i.metadata[KEY]=s;continue}
+if(d.kind==="remove"&&gm){lock(i,s,false);delete i.metadata[KEY];continue}
+if(d.kind==="pause"&&gm){s.enabled=false;s.anchor=p(i);lock(i,s,false)}
+else if(d.kind==="resume"&&gm){if(!f)return;s=fresh({...s,enabled:true,turnActive:allowed(i,t)},p(i));syncLock(i,s)}
+else if(d.kind==="reset"&&gm){s=fresh(s,p(i));syncLock(i,s)}
+else if(d.kind==="mode"){if(!allowed(i,t)||!s.enabled||s.used>EPS||!["walk","run"].includes(d.mode))return;const hits=d.mode==="run"?Number(d.hits??0):0;if(!Number.isInteger(hits)||hits<0||hits>1000)return;s.mode=d.mode;s.hits=hits;s.rev=(s.rev||0)+1;syncLock(i,s)}
+else if(d.kind==="undo"){if(!allowed(i,t)||!s.enabled||!s.origin)return;s=undo(s);i.position={...s.origin};syncLock(i,s)}
+else continue;
+i.metadata[KEY]=s}})}
+
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// Compact map HUD. Width estimates include padding and room for French decimals.
+function metrics(i){
+ const g=Number(i.grid?.dpi)||dpi, ratio=dpi/g,w=(Number(i.image?.width)||g)*ratio*Math.abs(i.scale?.x||1),h=(Number(i.image?.height)||g)*ratio*Math.abs(i.scale?.y||1),angle=(i.rotation||0)*Math.PI/180;
+ const height=Math.abs(Math.sin(angle))*w+Math.abs(Math.cos(angle))*h,width=Math.abs(Math.cos(angle))*w+Math.abs(Math.sin(angle))*h;
+ const font=clamp(Math.min(width,height)*.105,Math.max(6,dpi*.065),Math.max(9,dpi*.16));
+ return {font,pad:font*.25,row:font*1.9,top:height/2+font*1.2,width,height};
+}
+function at(i,position=p(i),row=0){const m=metrics(i);return {x:position.x,y:position.y-m.top-row*m.row}}
+function chipWidth(text,font,pad){return [...text].reduce((n,c)=>n+(c===" "? .36:"ilI1.,:".includes(c)?.37:"MW×".includes(c)?.86:.65),0)*font+2*pad+font*.18}
+function model(i,s,position=p(i),used=s.used,start=s.lastStart||s.anchor,delta=s.lastDistance||0,live=false){
+ const m=metrics(i),waiting=!allowed(i,turn()),empty=s.mode&&used>=cap(s)-EPS,privateNPC=Boolean(s.npc),slots=[],lines=[];
+ const add=(kind,text,pos,color,hit=false,font=m.font,extra={})=>slots.push({kind,text,at:pos,color,hit,font,pad:m.pad,...extra});
+ function chips(entries,row=0){const gap=m.font*.45,ww=entries.map(e=>chipWidth(e[1],e[4]||m.font,m.pad)),total=ww.reduce((n,w)=>n+w,0)+gap*(entries.length-1);let x=position.x-total/2;
+ for(let j=0;j<entries.length;j++){const [k,t,c,hit,fs]=entries[j];add(k,t,{x:x+ww[j]/2,y:at(i,position,row).y},c,hit,fs);x+=ww[j]+gap}}
+ const base=privateNPC?"#352940":"#1d2933",accent=privateNPC?"#9875c6":s.mode==="run"?"#4e8ec7":"#248b76";
+ if(waiting)chips([["counter","Hors tour","#333b45",false]]);
+ else if(!s.mode&&eligible(i)){
+   const draft=runDraft?.id===i.id?runDraft:null;
+   if(draft){const total=s.run+draft.hits*(s.runPer??1);
+     chips([["minus","−",base,true],["success-count",draft.hits+" succès",base,true],["plus","+",base,true]],1);
+     chips([["cancel-run","×","#63353f",true],["confirm-run","✓ "+fmt(total)+" m","#23594f",true]]);
+   }else{chips([["walk","Marche "+fmt(s.walk)+" m","#23594f",true]],1.35);chips([["run","Course "+fmt(s.run)+" m"+((s.runPer??1)>0?" +":""),"#344e69",true]],0);}
+ }else if(s.mode){
+  const max=cap(s),remaining=Math.max(0,max-used),fraction=max>EPS?clamp(used/max,0,1):1,txt=fmt(remaining)+" m";
+  const height=m.font*1.65,w=Math.max(m.font*6.6,chipWidth(txt,m.font,m.pad)+m.font*1.7),gap=m.font*.48,undoW=m.font*1.65,total=w+gap+undoW,left=position.x-total/2,y=at(i,position).y,right=left+w,center={x:left+w/2,y};
+  // Two short, thick local segments form the gauge; the only number is the remaining metres.
+  lines.push({kind:"gauge-track",a:{x:left,y},b:{x:right,y},color:"#253442",width:height,level:100});
+  if(fraction>EPS)lines.push({kind:"gauge-fill",a:{x:left,y},b:{x:left+w*fraction,y},color:empty?"#a34859":accent,width:height,level:101});
+  add("remaining",txt,center,"#000000",false,m.font,{transparent:true,level:102});
+  add("undo","×",{x:right+gap+undoW/2,y},"#63353f",true,m.font*1.12,{level:103});
+ }
+ return {slots,lines,ruler:false,measurement:"",live};
+}
+function mkLabel(i,v){return buildLabel().plainText(v.text).position(v.at).fontSize(v.font).fontWeight(600).lineHeight(1.05).padding(v.pad).backgroundColor(v.color).backgroundOpacity(v.transparent?0:.92).fillColor("#ffffff").cornerRadius(Math.max(2,v.font*.38)).pointerHeight(0).pointerWidth(0).textAlign("CENTER").layer("TEXT").zIndex(v.level??103).disableAutoZIndex(true).locked(!v.hit).disableHit(!v.hit).metadata({[LABEL]:{token:i.id,kind:v.kind}}).build()}
+function mkLine(i,v){return buildLine().strokeColor(v.color).strokeOpacity(1).strokeWidth(v.width).layer("TEXT").zIndex(v.level??100).disableAutoZIndex(true).position({x:0,y:0}).startPosition(v.a).endPosition(v.b).locked(true).disableHit(true).metadata({[LABEL]:{token:i.id,kind:v.kind}}).build()}
+function viewable(i){return !scenePrep&&token(i)&&st(i)?.enabled&&canSee(i)&&(role==="GM"||owned(i,me))}
+function focusId(){return [drag?.id,chosen,...selection,turn().id].find(id=>id&&viewable(get(id)))||""}
+function displayable(i){return viewable(i)&&i.id===focusId()}
+function scheduleLabels(){if(!bg||!ready||labelTimer!==null)return;const e=epoch;labelTimer=setTimeout(()=>{labelTimer=null;visualQueue(()=>refreshLabels(e))},35)}
+let visualSeq=Promise.resolve(),pendingPreview=null,previewBusy=false;
+function visualQueue(fn){visualSeq=visualSeq.then(fn).catch(e=>{console.warn("Mobilité affichage",e);say("Mobilité : "+(e.message||e))});return visualSeq}
+async function removePair(pair){const ids=Object.values(pair.items).map(x=>x.id);if(ids.length)await OBR.scene.local.deleteItems(ids)}
+async function draw(i,m,e=epoch){if(!ready||e!==epoch||!viewable(i))return;let pair=labels.get(i.id);if(!pair){pair={items:{},sig:""};labels.set(i.id,pair)}
+ const sig=JSON.stringify(m);if(pair.sig===sig)return;
+ const desired=new Map([...m.slots,...m.lines].map(v=>[v.kind,v]));
+ const appearance=v=>JSON.stringify([v.color,v.font,v.pad,v.width,v.hit,v.transparent,v.level]);
+ const toRemove=[],add=[],update=[];
+ for(const [kind,obj] of Object.entries(pair.items)){const v=desired.get(kind);if(!v||obj.appearance!==appearance(v)){toRemove.push(obj.id);delete pair.items[kind]}}
+ if(toRemove.length)await OBR.scene.local.deleteItems(toRemove);
+ if(!ready||e!==epoch)return;
+ for(const [kind,v] of desired){const old=pair.items[kind];if(!old){const item=v.a?mkLine(i,v):mkLabel(i,v);add.push({kind,id:item.id,appearance:appearance(v),item})}else update.push(old.id)}
+ // Draw all items in one local call; no shared scene item contains a private PNJ measurement.
+ if(add.length){await OBR.scene.local.addItems(add.map(a=>a.item));for(const a of add)pair.items[a.kind]={id:a.id,appearance:a.appearance}}
+ if(!ready||e!==epoch)return;
+ if(update.length){const byId=new Map(Object.entries(pair.items).map(([k,v])=>[v.id,k]));await OBR.scene.local.updateItems(update,ds=>{for(const j of ds){const v=desired.get(byId.get(j.id));if(!v)continue;if(v.a){j.position={x:0,y:0};j.startPosition=v.a;j.endPosition=v.b;}else{j.position=v.at;j.text.plainText=v.text}}})}
+ pair.sig=sig;
+}
+async function refreshLabels(e){if(!ready||e!==epoch)return;const wanted=xs.filter(displayable),ids=new Set(wanted.map(i=>i.id));for(const [id,pair] of labels){if(!ids.has(id)){await removePair(pair);labels.delete(id)}}
+ for(const i of wanted){if(drag?.id===i.id){const d=drag;await draw(i,model(i,d.s,d.out.to,d.out.used,d.base,Math.max(0,d.out.used-d.s.used),true),e)}else{const s=st(i),pending=pendingCommits.get(i.id);if(pending&&pending.rev===s.rev){await draw(i,model(i,s,pending.out.to,pending.out.used),e);continue}if(!committing.has(i.id)&&s.mode&&f&&allowed(i,turn())&&!same(s.anchor,i.position)){const out=calc(s,p(i),f);await draw(i,model(i,s,out.to,out.used,s.anchor,Math.max(0,out.used-s.used),true),e)}else await draw(i,model(i,s),e)}}}
+function clearCommit(id){const job=pendingCommits.get(id);if(job){clearTimeout(job.timer);pendingCommits.delete(id)}}
+function holdCommit(d,out){clearCommit(d.id);const job={rev:d.s.rev,out,timer:null};pendingCommits.set(d.id,job);job.timer=setTimeout(()=>{if(pendingCommits.get(d.id)!==job)return;clearCommit(d.id);scheduleLabels();say("Mobilité : validation du déplacement non confirmée.")},6000)}
+function acknowledgeCommits(){for(const [id,job] of pendingCommits){const i=get(id);if(!i||st(i)?.rev!==job.rev)clearCommit(id)}}
+function updatePreview(d,immediate=false){const now=performance.now();if(!immediate&&now-lastPreview<55)return;lastPreview=now;pendingPreview={id:d.id,e:d.e,model:model(d.item,d.s,d.out.to,d.out.used,d.base,Math.max(0,d.out.used-d.s.used),true),item:d.item};if(previewBusy)return;previewBusy=true;visualQueue(async()=>{try{while(pendingPreview){const job=pendingPreview;pendingPreview=null;if(job.e===epoch&&ready&&viewable(get(job.id)))await draw(job.item,job.model,job.e)}}finally{previewBusy=false}})}
+function mapAction(event){const meta=event.target?.metadata?.[LABEL];if(meta&&["undo","walk","run","minus","plus","success-count","cancel-run","confirm-run"].includes(meta.kind))return {i:get(meta.token),kind:meta.kind};return null}
+async function focusToken(i){if(!i||!viewable(i))return;chosen=i.id;scheduleLabels();try{await OBR.tool.activateTool(TOOL);await OBR.tool.activateMode(TOOL,MAIN);const actual=await OBR.tool.getActiveToolMode();if(actual!==MAIN){await OBR.tool.activateMode(POINTER,MODE);const current=await OBR.tool.getActiveToolMode();if(current!==MODE)say("Clique sur l’outil Mobilité dans la barre d’outils.")}}catch(e){try{await OBR.tool.activateMode(POINTER,MODE)}catch(x){say("Clique sur la règle Mobilité dans la barre d’outils.")}}scheduleLabels()}
+function pointerToken(event){const direct=get(event.target?.id);if(token(direct))return direct;if(event.target?.metadata?.[LABEL])return null;if(event.target)return null;const i=get(focusId()),pt=event.pointerPosition;if(!viewable(i)||!pt)return null;const m=metrics(i),v=p(i);return Math.abs(pt.x-v.x)<=m.width/2&&Math.abs(pt.y-v.y)<=m.height/2?i:null}
+// Camera edge-follow: one cached affine viewport sample per drag, at most one position RPC in flight.
+// ToolEvent.pointerPosition is already world-space (as in V6). After a successful camera translation
+// recompute the world pointer at its old screen point, even when the mouse/finger is stationary.
+const PAN_INTERVAL=90, PAN_SPEED=660;
+function edgeVelocity(q,size,margin){
+ if(q<margin)return -PAN_SPEED*Math.pow(clamp((margin-q)/margin,0,1),1.6);
+ if(q>size-margin)return PAN_SPEED*Math.pow(clamp((q-(size-margin))/margin,0,1),1.6);
+ return 0;
+}
+function cameraStep(c,world,dt,available){
+ if(available<=EPS)return null;
+ const screen={x:world.x*c.scale+c.offset.x,y:world.y*c.scale+c.offset.y};
+ const mx=clamp(c.width*.15,48,125),my=clamp(c.height*.15,48,125);
+ const dx=edgeVelocity(screen.x,c.width,mx)*dt,dy=edgeVelocity(screen.y,c.height,my)*dt;
+ if(Math.abs(dx)+Math.abs(dy)<.1)return null;
+ return {screen,dx,dy};
+}
+function moveSample(d,world){
+ if(drag!==d||d.done)return;
+ d.lastPointer={...world};
+ const v={x:d.base.x+world.x-d.pointer.x,y:d.base.y+world.y-d.pointer.y};
+ // A sample counts only the actual world-space movement from the last accepted token position.
+ // No refund when the pointer turns back. The accepted path is replayed by the GM at commit.
+ if(d.path.length>=MAX_PATH_POINTS)return;
+ const next=pathStep(d.s,d.out,v,d.factor);
+ if(next===d.out)return;
+ d.out=next;d.path.push({...next.to});updatePreview(d);
+ if(d.manager){try{d.manager[0](i=>{i.position=d.out.to})}catch(e){console.warn("Interaction",e)}}
+}
+function stopCamera(d){if(!d)return;d.cameraStopped=true;if(d.panTimer!==null&&d.panTimer!==undefined){clearTimeout(d.panTimer);d.panTimer=null}}
+async function prepareCamera(d){
+ try{
+ const [width,height,scale,pos,origin]=await Promise.all([OBR.viewport.getWidth(),OBR.viewport.getHeight(),OBR.viewport.getScale(),OBR.viewport.getPosition(),OBR.viewport.transformPoint({x:0,y:0})]);
+ if(drag!==d||d.done||d.cameraStopped||!Number.isFinite(scale)||scale<=0||width<=0||height<=0)return;
+ // Viewport translation is in screen pixels. Check the SDK's coordinate convention from the actual transform.
+ if(![pos.x,pos.y,origin.x,origin.y].every(Number.isFinite))return;
+ d.camera={width,height,scale,pos:{...pos},offset:{...origin}};d.lastPan=performance.now();
+ function schedule(){if(drag===d&&!d.done&&!d.cameraStopped)d.panTimer=setTimeout(tick,PAN_INTERVAL)}
+ async function tick(){
+ d.panTimer=null;if(drag!==d||d.done||d.cameraStopped)return;
+ const now=performance.now(),dt=clamp((now-d.lastPan)/1000,.025,.14);d.lastPan=now;
+ const c=d.camera, step=cameraStep(c,d.lastPointer,dt,Math.max(0,cap(d.s)-d.out.used));
+ if(!step){schedule();return}
+ const serial=d.pointerSerial||0,old={...d.lastPointer},newPos={x:c.pos.x-step.dx,y:c.pos.y-step.dy};
+ try{
+ await OBR.viewport.setPosition(newPos);
+ if(drag!==d||d.done||d.cameraStopped)return;
+ // Use the acknowledged position; preserve zoom and the cursor-to-token offset.
+ c.pos=newPos;c.offset={x:c.offset.x-step.dx,y:c.offset.y-step.dy};
+ if((d.pointerSerial||0)===serial)moveSample(d,{x:old.x+step.dx/c.scale,y:old.y+step.dy/c.scale});
+ }catch(e){console.warn("Mobilité : suivi caméra indisponible",e);stopCamera(d);return}
+ schedule();
+ }
+ schedule();
+ }catch(e){console.warn("Mobilité : caméra non disponible",e)}
+}
+async function startDrag(_,event){if(!ready||!f||scenePrep||drag||!event?.pointerPosition||mapAction(event))return;const i=pointerToken(event);if(!i||!token(i)||pendingCommits.has(i.id))return;const s=st(i);if(!eligible(i)||!s?.mode||remain(s)<EPS||i.locked){if(s?.enabled){chosen=i.id;scheduleLabels();say(!allowed(i,turn())?"Ce n’est pas son tour.":!s.mode?"Choisis Marche ou Course au-dessus du token.":"Déplacement indisponible.")}return}
+chosen=i.id;const d={id:i.id,item:i,s:{...s,anchor:{...s.anchor}},pointer:{...event.pointerPosition},base:{...s.anchor},out:{to:{...s.anchor},used:s.used,requested:0},path:[],factor:f,manager:null,done:false,e:epoch};
+drag=d;d.lastPointer={...event.pointerPosition};d.pointerSerial=0;d.panTimer=null;lastPreview=0;updatePreview(d,true);scheduleLabels();void prepareCamera(d);
+try{const manager=await OBR.interaction.startItemInteraction(i);if(d.done||drag!==d){manager[1]();return}d.manager=manager;manager[0](j=>{j.position=d.out.to})}catch(e){if(drag===d)d.manager=null;console.warn("Aperçu token",e)}}
+function dragMove(_,event){const d=drag;if(!d||d.done||!event?.pointerPosition)return;d.pointerSerial++;moveSample(d,event.pointerPosition)}
+function cancelDrag(){const d=drag;if(!d)return;stopCamera(d);d.done=true;drag=null;if(d.manager){try{d.manager[1]()}catch(e){console.warn(e)}}pendingPreview=null;const pair=labels.get(d.id);if(pair)pair.sig="";scheduleLabels()}
+async function endDrag(_,event){const d=drag;if(!d||d.done)return;stopCamera(d);if(event?.pointerPosition)dragMove(_,event);d.done=true;const out=pathResult(d.s,d.path,d.factor);if(!out){cancelDrag();return}committing.add(d.id);drag=null;
+if(d.manager){try{d.manager[1]()}catch(e){console.warn(e)}}
+pendingPreview=null;visualQueue(()=>draw(d.item,model(d.item,d.s,out.to,out.used,d.base,Math.max(0,out.used-d.s.used),false),d.e));
+try{if(!ready||d.e!==epoch)return;if(same(out.to,d.base)&&Math.abs(out.used-d.s.used)<EPS)return;const current=get(d.id);if(!current||!eligible(current))return;holdCommit(d,out);await send("commit",d.id,{path:d.path,anchor:d.s.anchor,rev:d.s.rev});}catch(e){clearCommit(d.id);say("Déplacement non validé : "+(e.message||e))}finally{committing.delete(d.id);const pair=labels.get(d.id);if(pair)pair.sig="";scheduleLabels();sched()}}
+async function handleMapAction(hit){const i=hit.i,k=hit.kind,s=st(i);if(!s||!eligible(i))return;chosen=i.id;if(k==="undo"){await send("undo",i.id);return}if(k==="walk"){runDraft=null;await send("mode",i.id,{mode:"walk"});return}if(k==="run"){runDraft={id:i.id,hits:0};scheduleLabels();return}if(runDraft?.id!==i.id)return;if(k==="minus")runDraft.hits=Math.max(0,runDraft.hits-1);else if(k==="plus"||k==="success-count")runDraft.hits=Math.min(1000,runDraft.hits+1);else if(k==="cancel-run")runDraft=null;else if(k==="confirm-run"){const hits=runDraft.hits;runDraft=null;await send("mode",i.id,{mode:"run",hits})}scheduleLabels()}
+function modeConfig(id,tool){return {id,icons:[{icon:ICON,label:"Mobilité V8.2 · jauge",filter:{activeTools:[tool]}}],cursors:[{cursor:"default"}],onActivate(){modeActive=true;scheduleLabels()},onDeactivate(){modeActive=false;cancelDrag()},onToolClick(_,e){const hit=mapAction(e);if(hit?.i&&eligible(hit.i)){handleMapAction(hit).catch(x=>say(x.message));return false}if(e.target&&token(e.target)){chosen=e.target.id;scheduleLabels()}return true},
+ // Listen from the initial press, not just drag-start, so small and touch movements also get a ruler.
+ onToolDragStart:startDrag,onToolDragMove:dragMove,onToolDragEnd:endDrag,onToolDragCancel:cancelDrag,onKeyDown(_,e){if(e.code==="Escape")cancelDrag()}}}
+async function setupMode(){
+ // Standalone tool: no native-drag filter can swallow these events.
+ await OBR.tool.createMode(modeConfig(MAIN,TOOL));
+ await OBR.tool.create({id:TOOL,icons:[{icon:ICON,label:"Mobilité V8.2 · déplacement tactique"}],defaultMode:MAIN});
+ // Also retain the original pointer mode. Unconfigured targets may use native movement.
+ await OBR.tool.createMode({...modeConfig(MODE,POINTER),preventDrag:{target:[{key:["metadata",KEY,"enabled"],value:true,operator:"!="},{key:["metadata",LABEL],value:undefined}]}});
+ OBR.tool.onToolModeChange(id=>{modeActive=id===MAIN||id===MODE;if(!modeActive)cancelDrag()});if(role==="GM")await OBR.tool.createAction({id:KEY+"/scene-toggle-v8",icons:[{icon:LOCKICON,label:"Combat / Préparation · verrouiller ou libérer la mobilité",filter:{roles:["GM"]}}],onClick(){send("toggle-scene","").catch(e=>say(e.message))}})
+}
+async function setupMenu(){const filter={min:1,max:1,every:[{key:"layer",value:"CHARACTER"},{key:"type",value:"IMAGE"}]};
+ await OBR.contextMenu.create({id:KEY+"/menu",icons:[{icon:ICON,label:"Mobilité V8.2 · afficher sur le token",filter}],onClick(context){const i=context.items[0];if(!i)return;if(!st(i)){if(role==="GM")say("Configure les distances avec l'icône Réglages mobilité.");return}if(role!=="GM"&&!owned(i,me))return;focusToken(i)}});
+ if(role==="GM")await OBR.contextMenu.create({id:KEY+"/settings",icons:[{icon:GEAR,label:"Réglages mobilité · MJ",filter:{...filter,roles:["GM"]}}],onClick(context,elementId){const i=context.items[0];if(!i)return;chosen=i.id;scheduleLabels();OBR.popover.open({id:KEY+"/panel",url:BASE+"index-v8-2.html?id="+encodeURIComponent(i.id),width:340,height:525,anchorElementId:elementId}).catch(e=>say(e.message))}})
+}
+function render(){if(bg||editing)return;const app=$("app");if(!ready){app.textContent="Ouvre une scène.";return}const i=get(chosen||selection[0]);if(!i||!token(i)||!canSee(i)){app.textContent="Clic droit sur un token → Mobilité tactique.";return}chosen=i.id;const s=st(i),gm=role==="GM",ok=eligible(i),t=turn();let h="<h2>"+esc(i.text?.plainText||i.name||"Personnage")+"</h2><small>Mobilité V8.2 · "+(scenePrep?"Préparation":"Combat")+"</small>";
+if(!f)h+='<p class="warn">Échelle non reconnue : configure la grille en mètres.</p>';
+if(!gm){app.textContent="Les commandes sont directement au-dessus du token.";return}
+if(gm){h+='<div class="row"><button data-c="free" class="'+(scenePrep?"on":"")+'">Préparation · libre</button><button data-c="combat" class="'+(!scenePrep?"on":"")+'">Combat · limites</button></div><div class="row">'+(s?'<button data-c="turn">À son tour</button><button data-c="'+(s.enabled?"pause":"resume")+'">'+(s.enabled?"Libérer":"Reprendre")+'</button>':'')+'</div><details open><summary>Réglages MJ</summary><form id="form"><div class="grid"><label>Marche (m)<input name="walk" type="number" min="0" step="any" value="'+(s?.walk??10)+'" required></label><label>Course de base (m)<input name="run" type="number" min="0" step="any" value="'+(s?.run??15)+'" required></label><label>Bonus / succès (m)<input name="runPer" type="number" min="0" step="any" value="'+(s?.runPer??1)+'" required></label><label>Succès du tour<input name="hits" type="number" min="0" max="1000" step="1" value="'+(s?.hits??0)+'"></label><label>Minimum (m)<input name="min" type="number" min="0" step="any" value="'+(s?.min??0)+'" required></label><label>Type / joueur<select name="owner"><option value="" '+(!s?.npc&&!s?.owner?"selected":"")+'>PJ · tous</option><option value="__NPC__" '+(s?.npc?"selected":"")+'>PNJ · MJ uniquement</option>'+party.filter(x=>x.role==="PLAYER").filter((x,n,a)=>a.findIndex(y=>y.id===x.id)===n).map(x=>'<option value="'+esc(x.id)+'" '+(s?.owner===x.id?"selected":"")+'>'+esc(x.name||"Joueur")+'</option>').join("")+(s?.owner&&!party.some(x=>x.id===s.owner)?'<option selected value="'+esc(s.owner)+'">Déconnecté</option>':'')+'</select></label></div><div class="row"><button type="button" id="srpreset">Shadowrun · 15 + 1</button></div><div class="row"><button type="submit" class="on">Enregistrer</button>'+(s?'<button type="button" data-c="remove" class="danger">Retirer</button>':'')+'</div></form>'+(s?'<div class="row"><button data-c="reset">Réinitialiser le tour</button></div>':'')+'</details>'}
+app.innerHTML=h;for(const b of app.querySelectorAll("[data-mode]"))b.onclick=async()=>{try{await send("mode",i.id,{mode:b.dataset.mode});await activate(i.id);await OBR.popover.close(KEY+"/panel")}catch(e){say(e.message)}};for(const b of app.querySelectorAll("[data-c]"))b.onclick=async()=>{try{editing=false;if(b.dataset.c==="move"){await activate(i.id);await OBR.popover.close(KEY+"/panel")}else await send(b.dataset.c,i.id)}catch(e){say(e.message)}};const form=$("form");if(form){const preset=$("srpreset");if(preset)preset.onclick=()=>{editing=true;form.elements.run.value=15;form.elements.runPer.value=1};form.oninput=()=>editing=true;form.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(form));if(+d.run<+d.walk||+d.min>+d.run){say("Vérifie les distances.");return}editing=false;try{await send("save",i.id,d);if(!scenePrep)await activate(i.id);await OBR.popover.close(KEY+"/panel")}catch(e){say(e.message)}}}}
+async function scene(r){epoch++;const e=epoch;ready=r;scenePrep=false;runDraft=null;for(const id of pendingCommits.keys())clearCommit(id);cancelDrag();clearTimeout(reconTimer);reconTimer=null;clearTimeout(labelTimer);labelTimer=null;lastSig="";pendingPreview=null;labels.clear();xs=[];f=0;if(!r){render();return}try{const [a,b,c,meta]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),OBR.scene.items.getItems(),OBR.scene.getMetadata()]);if(e!==epoch)return;dpi=a;scale=typeof b==="string"?b:b.raw;f=factor(a,scale);xs=c;scenePrep=Boolean(meta?.[SCENEKEY]?.prep);if(bg){try{const stale=await OBR.scene.local.getItems(i=>!!i.metadata?.[LABEL]);if(stale.length)await OBR.scene.local.deleteItems(stale.map(i=>i.id))}catch(e){console.warn("Nettoyage mobilité",e)}sched();scheduleLabels()}else render()}catch(e){say(e.message||e)}}
+OBR.onReady(async()=>{try{role=await OBR.player.getRole();me=typeof OBR.player.getId==="function"?await OBR.player.getId():OBR.player.id;conn=await OBR.player.getConnectionId();party=await OBR.party.getPlayers();selection=await OBR.player.getSelection()||[];elect();OBR.party.onChange(p=>{party=p;elect();lastSig="";if(bg)sched();else render()});OBR.scene.onReadyChange(scene);OBR.scene.onMetadataChange(meta=>{const prep=Boolean(meta?.[SCENEKEY]?.prep);if(prep===scenePrep)return;scenePrep=prep;runDraft=null;for(const id of pendingCommits.keys())clearCommit(id);if(bg){if(prep){cancelDrag();clearTimeout(reconTimer);reconTimer=null;lastSig="";OBR.tool.getActiveTool().then(id=>{if(id===TOOL)OBR.tool.activateTool(POINTER)}).catch(()=>{})}scheduleLabels();sched()}else render()});OBR.scene.items.onChange(items=>{if(!ready)return;const oldTurn=turn().id;xs=items;acknowledgeCommits();if(bg){const newTurn=turn().id;if(newTurn!==oldTurn)runDraft=null;if(newTurn&&newTurn!==oldTurn&&viewable(get(newTurn)))chosen=newTurn;if(drag&&!eligible(get(drag.id)||{}))cancelDrag();scheduleLabels();sched()}else render()});OBR.scene.grid.onChange(g=>{const raw=typeof g.scale==="string"?g.scale:g.scale?.raw;if(raw&&g.dpi){dpi=g.dpi;scale=raw;f=factor(dpi,raw);lastSig="";if(bg){sched();scheduleLabels()}else render()}});OBR.player.onChange(p=>{const sel=p.selection||[];if(sel.join()!==selection.join()){selection=sel;if(bg){if(sel.length===1){chosen=sel[0];const i=get(chosen);if(i&&viewable(i))OBR.tool.getActiveTool().then(id=>{if(id===POINTER&&!modeActive)focusToken(i)}).catch(()=>{})}scheduleLabels()}else if(!q.has("id")){chosen=sel[0]||"";editing=false;render()}}});
+if(bg){if(role==="GM")OBR.broadcast.onMessage(CMD,e=>queue(()=>cmd(e)));OBR.broadcast.onMessage(LOCAL,e=>{if(e.connectionId&&e.connectionId!==conn)return;const i=get(e.data?.id);if(i)focusToken(i);else{chosen=e.data?.id||"";scheduleLabels()}});await scene(await OBR.scene.isReady());try{await setupMode()}catch(e){say("Outil mobilité : "+e.message)}try{await setupMenu()}catch(e){say("Menu mobilité : "+e.message)}}else await scene(await OBR.scene.isReady())}catch(e){say(e.message||e)}});
+</script></body></html>
