@@ -1,8 +1,8 @@
 {
   "name": "Mobilité tactique",
-  "version": "5.0.0",
+  "version": "6.0.0",
   "manifest_version": 1,
-  "description": "Mobilité : règle dès la pression sur le token, outil indépendant, PNJ privés.",
+  "description": "Mobilité : validation unique des déplacements, mesure locale standard, PNJ privés.",
   "icon": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/ruler-v3.svg",
-  "background_url": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/index-v5.html?bg=1"
+  "background_url": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/index-v6.html?bg=1"
 }
