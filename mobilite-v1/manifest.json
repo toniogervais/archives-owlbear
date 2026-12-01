@@ -1,15 +1,8 @@
 {
   "name": "Mobilité tactique",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "manifest_version": 1,
-  "description": "Budgets individuels en mètres, marche/course, cumul et contrôle des déplacements.",
+  "description": "Mobilité par token, mesure en direct, annulation et synchronisation Initiative Tracker.",
   "icon": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/icon.svg",
-  "background_url": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/index.html?bg=1",
-  "action": {
-    "title": "Mobilité tactique",
-    "icon": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/icon.svg",
-    "popover": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/index.html",
-    "width": 370,
-    "height": 620
-  }
+  "background_url": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/index.html?bg=1&v=2"
 }
