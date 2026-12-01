@@ -1,8 +1,8 @@
 {
   "name": "Mobilité tactique",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "manifest_version": 1,
-  "description": "Mobilité directement sur les tokens : marche/course, compteur, règle native, annulation et initiative.",
+  "description": "Mesure en direct, affichage proportionnel, PNJ privés et Initiative Tracker.",
   "icon": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/ruler-v3.svg",
-  "background_url": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/index.html?bg=1&v=3"
+  "background_url": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/index.html?bg=1&v=4"
 }
