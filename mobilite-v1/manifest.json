@@ -1,8 +1,8 @@
 {
-  "name": "Mobilité tactique",
-  "version": "7.0.0",
+  "name": "Mobilité tactique V7.1",
+  "version": "7.1.0",
   "manifest_version": 1,
-  "description": "Mobilité : suivi automatique de la carte, compteur compact, règle en direct et PNJ privés.",
+  "description": "V7.1 · Interface compacte en une ligne, règle pendant le déplacement, défilement automatique.",
   "icon": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/ruler-v3.svg",
-  "background_url": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/index-v7.html?bg=1"
+  "background_url": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/index-v7-1.html?bg=1"
 }
