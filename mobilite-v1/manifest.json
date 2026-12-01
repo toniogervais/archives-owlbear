@@ -1,8 +1,8 @@
 {
   "name": "Mobilité tactique",
-  "version": "6.0.0",
+  "version": "7.0.0",
   "manifest_version": 1,
-  "description": "Mobilité : validation unique des déplacements, mesure locale standard, PNJ privés.",
+  "description": "Mobilité : suivi automatique de la carte, compteur compact, règle en direct et PNJ privés.",
   "icon": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/ruler-v3.svg",
-  "background_url": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/index-v6.html?bg=1"
+  "background_url": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/index-v7.html?bg=1"
 }
