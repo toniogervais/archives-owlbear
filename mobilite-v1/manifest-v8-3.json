@@ -1,0 +1,8 @@
+{
+  "name": "Mobilité tactique V8.3",
+  "version": "8.3.0",
+  "manifest_version": 1,
+  "description": "HUD adapté au zoom, menu compact, trajectoire cumulée et modes combat/préparation.",
+  "icon": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/mobility-v8.svg",
+  "background_url": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/index-v8-3.html?bg=1"
+}
