@@ -1,0 +1,8 @@
+{
+  "name": "Mobilité tactique V8.2",
+  "version": "8.2.0",
+  "manifest_version": 1,
+  "description": "Distance cumulée sur la trajectoire, jauge, Shadowrun et préparation/combat.",
+  "icon": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/mobility-v8.svg",
+  "background_url": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/index-v8-2.html?bg=1"
+}
