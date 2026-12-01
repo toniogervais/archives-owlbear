@@ -1,8 +1,8 @@
 {
   "name": "Mobilité tactique",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "manifest_version": 1,
-  "description": "Mesure en direct, affichage proportionnel, PNJ privés et Initiative Tracker.",
+  "description": "Mobilité : règle dès la pression sur le token, outil indépendant, PNJ privés.",
   "icon": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/ruler-v3.svg",
-  "background_url": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/index.html?bg=1&v=4"
+  "background_url": "https://toniogervais.github.io/archives-owlbear/mobilite-v1/index-v5.html?bg=1"
 }
