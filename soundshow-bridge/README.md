@@ -1,13 +1,17 @@
-# SoundShow dans les Archives 4.73
+# SoundShow dans les Archives 4.74
 
 La télécommande MJ pilote SoundShow 2 depuis les Archives principales et depuis les Archives ouvertes dans Owlbear. Les joueurs reçoivent la vidéo dans leur écran de jeu. Ils peuvent rejoindre une diffusion en cours.
 
 ## Démarrer une séance
 
-1. Sur le PC du MJ, ouvre le projet dans SoundShow 2 Pro ou son essai Pro. Dans **Options → Intégrations → Serveur distant**, démarre le serveur avec son mot de passe.
-2. Lance le [connecteur Windows 0.4.0](https://github.com/toniogervais/archives-owlbear/releases/download/soundshow-bridge-v0.4.0/Archives-SoundShow-Connecteur.exe). Dans sa fenêtre de navigateur, saisis l’adresse du serveur SoundShow et son mot de passe, puis choisis **Connecter SoundShow**.
-3. Pour utiliser le Salon Live des Archives, clique sur **Ouvrir les Archives du MJ** et rejoins ta partie habituelle. Si ta table utilise Owlbear, tu peux aussi choisir **Ouvrir Owlbear et relier les joueurs** puis rejoindre ta salle MJ. La fenêtre ouverte par le connecteur reçoit la télécommande. Laisse le programme et son onglet ouverts.
-4. Dans les Archives, clique sur **Sons**. Une case déclenche le son sur les sorties de SoundShow. Le lecteur du panneau propose la pause, la reprise, la boucle, le volume, le déplacement dans la piste, l’arrêt et le fondu. Le clic droit effectue un fondu enchaîné selon les préférences du MJ.
+1. Dans SoundShow 2 Pro : **Options → Intégrations → Serveur distant**. Choisis un mot de passe, active **Démarrage automatique** et démarre le serveur.
+2. Lance le [connecteur Windows 0.5.0](https://github.com/toniogervais/archives-owlbear/releases/download/soundshow-bridge-v0.5.0/Archives-SoundShow-Connecteur.exe). Saisis seulement le **mot de passe SoundShow**, puis **Connecter SoundShow**. L’adresse de ce PC et le port habituel 8080 sont déjà proposés. **Adresse ou port différents** reste disponible si tu les as changés.
+3. Clique sur **Ouvrir Owlbear et relier les joueurs** (ou **Ouvrir les Archives du MJ** pour le Salon Live). Rejoins ta partie comme MJ.
+4. Dans les Archives, **Sons** ouvre la grille et son lecteur : pause, reprise, boucle, volume, progression, arrêt et fondu. **Tout arrêter** et **Tout en fondu** agissent sur tous les lecteurs SoundShow non verrouillés. **Vidéos → Diffuser une vidéo du PC…** diffuse immédiatement un fichier avec sa bande-son.
+
+**Aux prochaines séances :** lance le connecteur, puis ouvre ta table. La case **Mémoriser sur ce PC** est cochée dans la version Windows. Les réglages sont enregistrés seulement après une connexion authentifiée et protégés par Windows pour ton compte utilisateur. Le mot de passe ne revient jamais dans les pages, les Archives ou les écrans joueurs. **Oublier les réglages mémorisés** les supprime, en conservant la séance en cours. Un mot de passe erroné arrête les tentatives automatiques ; une reconnexion ne relance aucun média.
+
+Le panneau **Configurer SoundShow** des Archives donne les étapes et le téléchargement. Si la table est déjà reliée, **Afficher le connecteur** ramène à son onglet (ou indique son nom si le navigateur refuse le changement de focus). Les commandes avancées et le code de secours sont repliés. Le connecteur et son onglet doivent rester ouverts pendant la partie.
 
 ## Improviser une vidéo
 

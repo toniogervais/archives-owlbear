@@ -1,5 +1,5 @@
 // Only the loopback dashboard that opened this MJ window can grant control.
-import {autoLinkProtocol as protocol, validLocalBridgeOrigin, validSession, sameSession, isLocalVideoCommand} from './protocol.mjs?v=4731';
+import {autoLinkProtocol as protocol, validLocalBridgeOrigin, validSession, sameSession, isLocalVideoCommand} from './protocol.mjs?v=4740';
 
 export function mainRemote({isGM, onState, onSession}) {
   const opener=window.opener, challenge=crypto.randomUUID(), pending=new Map();
@@ -35,7 +35,7 @@ export function mainRemote({isGM, onState, onSession}) {
     }else if(d.type==='disconnected')reset();
   }
   function command(command) {
-    const available=isLocalVideoCommand(command)?state.instantVideo:state.connected;
+    const available=command?.type==='focus_connector'?state.setupAvailable:isLocalVideoCommand(command)?state.instantVideo:state.connected;
     if(!isGM()||!token||opener?.closed||!available)return Promise.reject(Error('Ouvre les Archives du MJ depuis le connecteur Windows et connecte SoundShow.'));
     const id=crypto.randomUUID();
     return new Promise((resolve,reject)=>{

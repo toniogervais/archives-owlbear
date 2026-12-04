@@ -1,6 +1,6 @@
 import {localRoom,roomMembers} from '../v57/room.mjs?v=4590';
-import {validSession,sameSession,soundShowChannel,soundShowModal,validLocalBridgeOrigin,owlbearLinkProtocol,isLocalVideoCommand} from './protocol.mjs?v=4731';
-import {SoundShowConnection} from './connection.mjs?v=4731';
+import {validSession,sameSession,soundShowChannel,soundShowModal,validLocalBridgeOrigin,owlbearLinkProtocol,isLocalVideoCommand} from './protocol.mjs?v=4740';
+import {SoundShowConnection} from './connection.mjs?v=4740';
 import {isPacket,packet} from '../v56/link.mjs?v=4590';
 export async function installSoundShow(OBR) {
   const {channel,connectionId:initial}=await localRoom(OBR),member=roomMembers(OBR);
@@ -76,6 +76,7 @@ export async function installSoundShow(OBR) {
     remoteState={connected:value.connected===true,simulation:value.simulation===true,
       project:String(value.project||'').slice(0,160),media:value.media.slice(0,500),active:value.active.slice(0,100),
       nextVolume:value.nextVolume,instantVideo:value.instantVideo===true,videoReady:value.videoReady===true,
+      setupAvailable:value.setupAvailable===true,
       quickPlaying:value.quickPlaying===true,projection:['audio','silent'].includes(value.projection)?value.projection:'off'};
     channel.postMessage({type:'soundshow-remote-state',state:remoteState});
   }
@@ -110,7 +111,7 @@ export async function installSoundShow(OBR) {
     modalQueue=modalQueue.catch(()=>{}).then(async()=>{
       if(closed||role!=='PLAYER'||!session||viewOpen||archivesViewer)return;
       const token=crypto.randomUUID(),url=new URL('../../soundshow-player.html',import.meta.url);
-      url.searchParams.set('v','4731');url.searchParams.set('viewer',token);viewToken=token;
+      url.searchParams.set('v','4740');url.searchParams.set('viewer',token);viewToken=token;
       try{
         await OBR.modal.open({id:soundShowModal,url:url.href,width:780,height:500,hideBackdrop:true,hidePaper:true});
         if(viewToken===token)viewOpen=true;
@@ -183,7 +184,7 @@ export async function installSoundShow(OBR) {
           return;
         }
         const viaMain=!localLinkReady&&mainWindow&&!mainWindow.closed;
-        const available=isLocalVideoCommand(data.command)?remoteState.instantVideo:remoteState.connected;
+        const available=data.command?.type==='focus_connector'?remoteState.setupAvailable:isLocalVideoCommand(data.command)?remoteState.instantVideo:remoteState.connected;
         if((!viaMain&&(!localLinkReady||!localConnector||!localControlToken))||!available){
           channel.postMessage({type:'soundshow-remote-result',id:data.id,safe:false,
             message:'SoundShow n’est pas relié. Ouvre Owlbear depuis le connecteur Windows.',state:remoteState});
@@ -191,7 +192,7 @@ export async function installSoundShow(OBR) {
         }
         const allowed=['play_playable','toggle_player_playback','stop_player','fade_out_player',
           'set_player_volume','set_next_sound_volume','toggle_player_loop','seek_player',
-          'pause_all','resume_all','stop_all','fade_out_all','show_local_video','stop_local_video'];
+          'pause_all','resume_all','stop_all','fade_out_all','show_local_video','stop_local_video','focus_connector'];
         if(!data.command||!allowed.includes(data.command.type)){
           channel.postMessage({type:'soundshow-remote-result',id:data.id,safe:false,
             message:'Commande non autorisée.',state:remoteState});return;

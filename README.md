@@ -1,3 +1,9 @@
+## V4.74 — SoundShow, configuration en deux étapes
+
+Le [connecteur Windows 0.5.0](https://github.com/toniogervais/archives-owlbear/releases/download/soundshow-bridge-v0.5.0/Archives-SoundShow-Connecteur.exe) propose déjà l’adresse du PC. Saisis le mot de passe SoundShow, puis ouvre ta table MJ. Les réglages peuvent être mémorisés avec la protection du compte Windows et repris automatiquement au lancement suivant. Les adresses particulières, associations vidéo et outils de dépannage restent repliés.
+
+Dans les Archives, **Configurer SoundShow** guide la mise en route. La grille **Sons** garde le lecteur complet et ajoute **Tout arrêter** / **Tout en fondu**. **Vidéos → Diffuser une vidéo du PC…** reste disponible sans association préalable. Le partage de projection SoundShow est facultatif et demandé une fois par séance. [Guide court](soundshow-bridge/README.md).
+
 ## V4.73 — SoundShow dans les Archives principales et vidéo à la volée
 
 Le panneau **Sons** du MJ pilote aussi SoundShow depuis le Salon Live des Archives. Dans le connecteur, **Partager la fenêtre de projection** prépare les lecteurs pour toute la séance. Les vidéos lancées dans SoundShow s’affichent alors chez les joueurs, y compris celles ajoutées en cours de partie. Dans **Vidéos**, **Diffuser une vidéo du PC…** permet aussi de choisir un fichier local avec sa bande-son au dernier moment.

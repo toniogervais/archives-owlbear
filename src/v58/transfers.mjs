@@ -1,4 +1,4 @@
-import {ownedChangeGuard} from '../performance/owned-changes.mjs?v=4731';
+import {ownedChangeGuard} from '../performance/owned-changes.mjs?v=4740';
 import OBR, { buildImage, buildImageUpload } from "../../assets/owlbear-transfer-sdk-v55.mjs";
 import { localRoom } from "../v57/room.mjs?v=4590";
 import {isPacket,packet,validRoomId,validSession} from "../v56/link.mjs?v=4590";

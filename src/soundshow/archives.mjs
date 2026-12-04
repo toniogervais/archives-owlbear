@@ -1,10 +1,10 @@
 import {button,element,isGM,notice,requireGM,sheet} from '../v63/ui.mjs?v=4590';
 import {isPacket,packet} from '../v56/link.mjs?v=4590';
 import {decodeSession,encodeSession,validSession} from './protocol.mjs?v=017';
-import {mainRemote} from './main-remote.mjs?v=4731';
-import {mountRemote} from './remote.mjs?v=4731';
-import {mountSoundDock} from './sounds-dock.mjs?v=4731';
-import {mountCellMedia} from './cell-media.mjs?v=4731';
+import {mainRemote} from './main-remote.mjs?v=4740';
+import {mountRemote} from './remote.mjs?v=4740';
+import {mountSoundDock} from './sounds-dock.mjs?v=4740';
+import {mountCellMedia} from './cell-media.mjs?v=4740';
 let session=null,player,liveSession=null,infoView=null;const pending=new Map(),roomFrames=new Map();
 const embedded=window.parent!==window;
 let remoteUi=null,linkInfoView=null,soundsDock=null,cellMedia=null,remoteState=null,audienceState=null;
@@ -26,7 +26,7 @@ async function usePlayerSession(value,reopen=false){
   if(isGM()||value!==null&&!validSession(value))return;
   liveSession=value;const epoch=++playerEpoch;
   if(!value&&!player&&!playerLoading)return;
-  if(!playerLoading)playerLoading=import('./player.mjs?v=4731').then(({mountPlayer})=>{
+  if(!playerLoading)playerLoading=import('./player.mjs?v=4740').then(({mountPlayer})=>{
     player=mountPlayer({onState:state=>{
       if(embedded&&!isGM())window.parent.postMessage(packet('owl-soundshow-player-status',{state}),location.origin);
     }});return player;
@@ -60,25 +60,37 @@ async function publish(value) {
 }
 function open() {
   try {
-    requireGM();const view=sheet('archives-soundshow','SoundShow · télécommande');
+    requireGM();const view=sheet('archives-soundshow','Configurer SoundShow');
     remoteUi?.destroy();remoteUi=null;
+    const intro=element('div');
+    const steps=element('ol');
+    for(const text of ['Lance le connecteur Windows sur le PC de SoundShow.',
+      'Saisis ton mot de passe SoundShow une fois. L’adresse de ce PC est déjà proposée.',
+      'Dans le connecteur, ouvre ta table MJ, puis utilise Sons ou Vidéos dans les Archives.'])steps.append(element('li',text));
+    intro.append(steps);
+    const connector=button('Afficher le connecteur',async()=>{
+      try{const result=await request('owl-soundshow-remote-command',{type:'focus_connector'});view.status.textContent=result.message;}
+      catch(error){view.status.textContent=error.message;}
+    });
+    connector.hidden=!remoteState?.setupAvailable;intro.append(connector);
+    view.content.append(intro);
+    let remoteHost;
     {
-      const remoteHost=element('div');
-      view.content.append(remoteHost);
+      remoteHost=element('div');
       remoteUi=mountRemote(remoteHost,async command=>{
         const result=await request('owl-soundshow-remote-command',command);
         if(result.state)remoteUi?.update(result.state);
         return result;
       });
       const refresh=()=>void request('owl-soundshow-remote-get').then(value=>{
-        if(view.dialog.isConnected&&value.state)remoteUi?.update(value.state);
+        if(view.dialog.isConnected&&value.state){remoteUi?.update(value.state);connector.hidden=!value.state.setupAvailable;}
       }).catch(error=>{if(view.dialog.isConnected)view.status.textContent=error.message;});
       refresh();const timer=setInterval(refresh,4000);
       view.cleanup(()=>{clearInterval(timer);remoteUi?.destroy();remoteUi=null;});
     }
-    view.content.append(element('p','Dans le connecteur Windows, clique sur « Ouvrir les Archives du MJ » ou ouvre Owlbear à partir du connecteur Windows pour rejoindre ta salle.','studio-hint'));
+    view.content.append(element('p','Pour les séances suivantes, lance le connecteur et ouvre ta table. Les réglages mémorisés sous Windows se reconnectent automatiquement.','studio-hint'));
     const simpleStatus=element('p',session?'SoundShow relié. Les prochaines vidéos s’ouvriront dans une fenêtre des Archives ou d’Owlbear.':'En attente du connecteur SoundShow. Aucun code à recopier.','studio-status');simpleStatus.setAttribute('role','status');linkInfoView=simpleStatus;view.content.append(simpleStatus);
-    const download=element('a','Télécharger le connecteur Windows');download.href='https://github.com/toniogervais/archives-owlbear/releases/download/soundshow-bridge-v0.4.0/Archives-SoundShow-Connecteur.exe';download.target='_blank';download.rel='noopener';view.content.append(download);
+    const download=element('a','Télécharger le connecteur Windows 0.5.0');download.href='https://github.com/toniogervais/archives-owlbear/releases/download/soundshow-bridge-v0.5.0/Archives-SoundShow-Connecteur.exe';download.target='_blank';download.rel='noopener';view.content.append(download);
     const advanced=element('details');const summary=element('summary','Dépannage : connexion manuelle avec un code');advanced.append(summary);
     const label=element('label','Code de connexion SoundShow'),input=element('input');input.type='password';input.autocomplete='off';input.placeholder='SS2.…';input.setAttribute('aria-label','Code de connexion SoundShow');input.value=session?encodeSession(session):'';label.append(input);advanced.append(label);
     const info=element('p',null,'studio-hint');info.id='soundshow-room-status';info.setAttribute('role','status');infoView=info;
@@ -89,7 +101,7 @@ function open() {
     const actions=element('div',null,'studio-actions');
     actions.append(button('Relier les joueurs',async()=>{try{view.busy(true);const result=await publish(decodeSession(input.value));connectionInfo(result);view.status.textContent='SoundShow relié. Lance maintenant tes vidéos dans SoundShow.';simpleStatus.textContent='SoundShow relié aux joueurs.';}catch(error){view.status.textContent=error.message;}finally{view.busy(false);}}),
       button('Déconnecter',async()=>{try{view.busy(true);await publish(null);input.value='';view.status.textContent='Diffusion SoundShow déconnectée.';simpleStatus.textContent='SoundShow déconnecté.';}catch(error){view.status.textContent=error.message;}finally{view.busy(false);}}));
-    advanced.append(actions);view.content.append(info,advanced,element('p','La vidéo s’affiche dans une fenêtre intégrée. Les joueurs peuvent devoir autoriser le son la première fois. Le connecteur doit rester ouvert sur ton PC.','studio-hint'));
+    advanced.append(actions,remoteHost);view.content.append(info,advanced,element('p','Vidéos du PC : choisis le fichier depuis le panneau Vidéos. Pour suivre les vidéos lancées dans SoundShow, partage sa fenêtre de projection dans le connecteur une fois par séance.','studio-hint'));
     let edited=false;input.addEventListener('input',()=>{edited=true;});
     if(embedded)void request('owl-soundshow-query').then(result=>{if(view.dialog.isConnected){connectionInfo(result);simpleStatus.textContent=result.session?'SoundShow est relié à cette salle Owlbear. Lance une vidéo dans SoundShow.':'SoundShow n’est pas encore relié : ouvre Owlbear depuis le connecteur Windows.';if(!edited){session=result.session;input.value=session?encodeSession(session):'';}}}).catch(error=>{if(view.dialog.isConnected)view.status.textContent=error.message;});
   }catch(error){notice(error.message);}

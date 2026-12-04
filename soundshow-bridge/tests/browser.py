@@ -129,7 +129,9 @@ async def main():
         async with TestServer(fake_app,host='127.0.0.1') as soundshow,TestServer(app,host='127.0.0.1') as server:
             async with async_playwright() as p:
                 executable=os.environ.get('ARCHIVES_CHROMIUM') or (shutil.which('chromium') if not Path(p.chromium.executable_path).exists() else None)
-                browser=await p.chromium.launch(headless=True,executable_path=executable,args=['--no-sandbox','--autoplay-policy=user-gesture-required'])
+                launch_options=json.loads(os.environ.get('ARCHIVES_CHROMIUM_OPTIONS', '{}'))
+                extra_args=launch_options.pop('args', [])
+                browser=await p.chromium.launch(headless=True,executable_path=executable,args=['--no-sandbox','--autoplay-policy=user-gesture-required', *extra_args], **launch_options)
                 errors=[]
                 try:
                     options={'host':'127.0.0.1','port':server.port,'path':'/signal/','secure':False,'config':{'iceServers':[]}}
@@ -139,10 +141,12 @@ async def main():
                     host=await context.new_page();host.on('pageerror',lambda error:errors.append(str(error)))
                     host.on('console',lambda msg:print('Browser console: '+msg.text,flush=True) if msg.type=='error' else None)
                     await host.goto(str(server.make_url('/'))+'#key=browser-test-admin')
+                    await host.locator('#server-settings summary').click()
                     await host.locator('#address').fill(str(soundshow.make_url('/')))
                     await host.locator('#password').fill('native-password')
                     await host.get_by_role('button',name='Connecter SoundShow',exact=True).click()
                     await host.get_by_text('SoundShow connecté — les raccourcis sont suivis.',exact=True).wait_for()
+                    await host.locator('#video-options summary').first.click()
                     await host.locator('#file-associations summary').click()
                     async with host.expect_file_chooser() as picker:
                         await host.get_by_role('button',name='Choisir la vidéo',exact=True).click()

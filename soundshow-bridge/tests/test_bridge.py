@@ -2,6 +2,7 @@ import asyncio
 import importlib.util
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
@@ -270,7 +271,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(self.bridge,'connect',new_callable=AsyncMock) as connect:
             response=await self.client.post('/api/connect',json={'url':'http://192.168.1.9:8080/','password':'SENSITIVE_PASSWORD'},headers=self.headers)
             self.assertEqual(response.status,200)
-            connect.assert_awaited_once_with('ws://192.168.1.9:8080/ws','SENSITIVE_PASSWORD')
+            connect.assert_awaited_once_with('ws://192.168.1.9:8080/ws','SENSITIVE_PASSWORD',remember=False)
             self.assertNotIn('SENSITIVE_PASSWORD',await response.text())
 
     async def test_redirect_is_refused_before_password_can_be_sent_to_another_endpoint(self):
@@ -347,6 +348,125 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.bridge.status,'rejected')
             self.assertIn('API SoundShow 2',self.bridge.message)
             self.assertEqual(len(calls),1)
+
+
+
+class MemoryStore:
+    available = True
+    def __init__(self): self.value = None; self.writes = 0
+    def load(self): return self.value
+    def save(self, url, password): self.value = {'url':url, 'password':password}; self.writes += 1
+    def forget(self): self.value = None
+
+
+class SavedConnectionTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.store = MemoryStore()
+        self.bridge = bridge.Bridge('settings-test-key', store=self.store)
+        self.client = TestClient(TestServer(bridge.create_app(self.bridge), host='127.0.0.1'))
+        await self.client.start_server()
+        self.headers = {'X-Archives-Key':'settings-test-key'}
+
+    async def asyncTearDown(self): await self.client.close()
+
+    async def test_saved_password_is_reused_only_for_the_same_address_and_never_returned(self):
+        self.store.save('ws://127.0.0.1:8080/ws', 'PRIVATE_PASSWORD')
+        self.assertEqual((await self.client.post('/api/settings')).status, 403)
+        self.assertEqual((await self.client.post('/api/forget')).status, 403)
+        response = await self.client.post('/api/settings', headers=self.headers)
+        settings = await response.json()
+        self.assertTrue(settings['saved'])
+        self.assertNotIn('PRIVATE_PASSWORD', json.dumps(settings))
+        self.assertNotIn('PRIVATE_PASSWORD', json.dumps(self.bridge.packet()))
+        with patch.object(self.bridge, 'connect', new_callable=AsyncMock) as connect:
+            response = await self.client.post('/api/connect', json={'url':'http://127.0.0.1:8080/', 'password':'', 'remember':True}, headers=self.headers)
+            self.assertEqual(response.status, 200)
+            connect.assert_awaited_once_with('ws://127.0.0.1:8080/ws', 'PRIVATE_PASSWORD', remember=True)
+            response = await self.client.post('/api/connect', json={'url':'http://127.0.0.1:8090/', 'password':'', 'remember':True}, headers=self.headers)
+            self.assertEqual(response.status, 400)
+            self.assertEqual(connect.await_count, 1)
+
+    async def test_forget_removes_pending_and_saved_credentials_without_stopping_the_show(self):
+        self.store.save('ws://127.0.0.1:8080/ws', 'PRIVATE_PASSWORD')
+        self.bridge.pending_credentials = ('ws://127.0.0.1:8080/ws', 'PRIVATE_PASSWORD')
+        self.bridge.status = 'connected'
+        response = await self.client.post('/api/forget', headers=self.headers)
+        self.assertEqual(response.status, 200)
+        self.assertIsNone(self.store.load())
+        self.assertIsNone(self.bridge.pending_credentials)
+        self.assertFalse(self.bridge.remembered)
+        self.assertEqual(self.bridge.status, 'connected')
+
+    async def test_only_authenticated_full_state_saves_and_reconnect_never_launches_media(self):
+        sent = []; allow_state = asyncio.Event()
+        async def fake(request):
+            ws = web.WebSocketResponse(); await ws.prepare(request)
+            sent.append(await ws.receive_json())
+            await ws.send_json({'type':'hello_ok', 'features':['ping']})
+            await allow_state.wait()
+            await ws.send_json({'type':'state', 'state':{'project':{'categories':[]}, 'players':[]}})
+            async for message in ws:
+                if message.type == web.WSMsgType.TEXT: sent.append(json.loads(message.data))
+            return ws
+        app = web.Application(); app.router.add_get('/ws', fake)
+        async with TestServer(app, host='127.0.0.1') as server:
+            url = str(server.make_url('/ws')).replace('http:', 'ws:')
+            await self.bridge.connect(url, 'PRIVATE_PASSWORD', remember=True)
+            for _ in range(100):
+                if sent: break
+                await asyncio.sleep(.01)
+            self.assertEqual(self.store.writes, 0)
+            allow_state.set()
+            for _ in range(100):
+                if self.bridge.remembered: break
+                await asyncio.sleep(.01)
+            self.assertEqual(self.store.writes, 1)
+            self.assertEqual(self.store.load()['password'], 'PRIVATE_PASSWORD')
+            await self.bridge.cancel()
+            saved = self.store.load()
+            await self.bridge.connect(**saved, remember=True)
+            for _ in range(100):
+                if len(sent) >= 2: break
+                await asyncio.sleep(.01)
+            self.assertEqual([cmd['type'] for cmd in sent], ['hello', 'hello'])
+            await self.bridge.cancel()
+
+    async def test_bad_password_is_not_remembered_or_retried(self):
+        received = []
+        async def fake(request):
+            ws = web.WebSocketResponse(); await ws.prepare(request)
+            received.append(await ws.receive_json())
+            await ws.send_json({'type':'hello_rejected', 'reason':'invalid_password'})
+            await ws.close(); return ws
+        app = web.Application(); app.router.add_get('/ws', fake)
+        async with TestServer(app, host='127.0.0.1') as server:
+            await self.bridge.connect(str(server.make_url('/ws')).replace('http:', 'ws:'), 'WRONG_PASSWORD', remember=True)
+            for _ in range(100):
+                if self.bridge.status == 'rejected': break
+                await asyncio.sleep(.01)
+            self.assertEqual(self.bridge.status, 'rejected')
+            self.assertEqual(self.store.writes, 0)
+            self.assertEqual(len(received), 1)
+
+
+@unittest.skipUnless(sys.platform == 'win32', 'Windows DPAPI')
+class WindowsCredentialTests(unittest.TestCase):
+    def test_roundtrip_is_encrypted_and_forget_deletes_the_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = bridge.ConnectionStore(Path(folder) / 'connection.dat')
+            store.save('ws://127.0.0.1:8080/ws', 'PRIVATE_PASSWORD')
+            self.assertNotIn(b'PRIVATE_PASSWORD', store.path.read_bytes())
+            self.assertNotIn(b'PRIVATE_PASSWORD', base64_decode(store.path.read_bytes()))
+            self.assertEqual(store.load(), {'url':'ws://127.0.0.1:8080/ws', 'password':'PRIVATE_PASSWORD'})
+            store.path.write_bytes(b'corrupted settings')
+            self.assertIsNone(store.load())
+            store.forget()
+            self.assertFalse(store.path.exists())
+
+
+def base64_decode(value):
+    import base64
+    return base64.b64decode(value)
 
 
 if __name__=='__main__':unittest.main()

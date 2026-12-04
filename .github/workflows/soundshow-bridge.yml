@@ -1,7 +1,7 @@
 name: SoundShow — vidéo et connecteur Windows
 on:
   push:
-    branches: [main, codex/soundshow-video-v1]
+    branches: [main, codex/soundshow-video-v1, codex/soundshow-simple-setup]
     paths: ['soundshow-bridge/**', 'src/soundshow/**', 'tests/*soundshow*', '.github/workflows/soundshow-bridge.yml', 'src/v55/background.mjs', 'src/v56/host.mjs', 'archives-app-v64-v55.html']
   pull_request:
     paths: ['soundshow-bridge/**', 'src/soundshow/**', 'tests/*soundshow*', '.github/workflows/soundshow-bridge.yml']
@@ -35,6 +35,7 @@ jobs:
           PY
       - run: python -m unittest discover -s soundshow-bridge/tests -v
       - run: node --test tests/soundshow.test.mjs tests/soundshow-recovery.test.mjs
+      - run: python soundshow-bridge/tests/setup_browser.py
       - run: python soundshow-bridge/tests/browser.py
       - run: node tests/browser-soundshow.cjs
       - run: node tests/browser-soundshow-archives.cjs
@@ -52,6 +53,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r soundshow-bridge/requirements.txt pyinstaller
+      - name: Vérifier la connexion et la mémorisation protégée Windows
+        run: python -m unittest discover -s soundshow-bridge/tests -v
       - name: Construire le programme autonome
         working-directory: soundshow-bridge
         run: >-
@@ -86,7 +89,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if ! gh release view soundshow-bridge-v0.4.0 > /dev/null 2>&1; then
-            gh release create soundshow-bridge-v0.4.0 --target "$GITHUB_SHA" --prerelease --title "Connecteur SoundShow — 0.4.0" --notes "Télécommande depuis les Archives principales ou Owlbear. Partage de la fenêtre de projection pour la séance et diffusion à la volée de fichiers du PC avec leur piste sonore."
+          if ! gh release view soundshow-bridge-v0.5.0 > /dev/null 2>&1; then
+            gh release create soundshow-bridge-v0.5.0 --target "$GITHUB_SHA" --prerelease --title "Connecteur SoundShow — 0.5.0" --notes "Configuration en deux étapes. Adresse du PC proposée, mot de passe mémorisé avec la protection Windows et reconnexion automatique. Pilotage sons et vidéos depuis les Archives et Owlbear."
           fi
-          gh release upload soundshow-bridge-v0.4.0 windows/Archives-SoundShow-Connecteur.exe --clobber
+          gh release upload soundshow-bridge-v0.5.0 windows/Archives-SoundShow-Connecteur.exe --clobber

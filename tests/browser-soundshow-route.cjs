@@ -19,7 +19,7 @@ const {archives, owl, configure, fixture, hub} = require('./owlbear-fixture.cjs'
         const post=data=>main.postMessage({protocol,challenge,...data},origin);
         if(d.type==='request'){challenge=d.challenge;post({type:'offer',controlToken:token,session:null});return}
         if(d.challenge!==challenge)return;
-        if(d.type==='accepted')post({type:'remote-state',state:{connected:true,instantVideo:true,videoReady:true,project:'Table',media:[{id:'rain',kind:'sound',name:'Pluie',category:'Sons'}],active:[]}});
+        if(d.type==='accepted')post({type:'remote-state',state:{connected:true,setupAvailable:true,instantVideo:true,videoReady:true,project:'Table',media:[{id:'rain',kind:'sound',name:'Pluie',category:'Sons'}],active:[]}});
         if(d.type==='remote-command'&&d.controlToken===token){commands.push(d.command.type);post({type:'remote-result',id:d.id,ok:true})}
       });
       </script>`}));
@@ -32,6 +32,12 @@ const {archives, owl, configure, fixture, hub} = require('./owlbear-fixture.cjs'
     await main.getByRole('button',{name:'Sons — ouvrir la grille SoundShow'}).click();
     await main.getByRole('button',{name:'Pluie',exact:true}).click();
     await dashboard.waitForFunction(()=>commands.length===1);
+    await main.getByRole('button',{name:'Tout arrêter',exact:true}).click();
+    await main.getByRole('button',{name:'Tout en fondu',exact:true}).click();
+    await main.getByRole('button',{name:'Connexion SoundShow',exact:true}).click();
+    await main.getByRole('button',{name:'Afficher le connecteur',exact:true}).click();
+    await dashboard.waitForFunction(()=>commands.length===4);
+    await main.getByRole('button',{name:'Fermer configurer soundshow',exact:true}).click();
     await main.locator('#soundshow-sounds-panel .ss-close').click();
     main.once('dialog', dialog=>dialog.accept(owl+'/room/video'));
     const [room] = await Promise.all([main.waitForEvent('popup'), main.getByRole('button',{name:'Owlbear — afficher la carte',exact:true}).click()]);
@@ -39,8 +45,11 @@ const {archives, owl, configure, fixture, hub} = require('./owlbear-fixture.cjs'
     const editor = room.frameLocator('#viewer').frameLocator('#app');
     await editor.getByRole('button',{name:'Sons — ouvrir la grille SoundShow'}).click();
     await editor.getByRole('button',{name:'Pluie',exact:true}).click();
-    await dashboard.waitForFunction(()=>commands.length===2);
-    assert.deepEqual(await dashboard.evaluate(()=>commands),['play_playable','play_playable']);
+    await dashboard.waitForFunction(()=>commands.length===5);
+    await editor.getByRole('button',{name:'Connexion SoundShow',exact:true}).click();
+    await editor.getByRole('button',{name:'Afficher le connecteur',exact:true}).click();
+    await dashboard.waitForFunction(()=>commands.length===6);
+    assert.deepEqual(await dashboard.evaluate(()=>commands),['play_playable','stop_all','fade_out_all','focus_connector','play_playable','focus_connector']);
     const wire=JSON.stringify(await room.evaluate(()=>fixture.wire()));
     assert.ok(!wire.includes('controlToken')&&!wire.includes('play_playable')&&!wire.includes('Pluie'));
     console.log('Audio control with video signalling unavailable, directly in Archives and via its Owlbear room: OK');

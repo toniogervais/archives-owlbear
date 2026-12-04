@@ -38,7 +38,7 @@ export function mountSoundDock({send,refresh,isGM,openSettings}){
   if(!app||!main||typeof send!=='function')return null;
   if(document.getElementById('soundshow-sounds-dock'))return null;
   const css=document.createElement('link');css.rel='stylesheet';
-  css.href=new URL('./sounds-dock.css?v=4731',import.meta.url).href;
+  css.href=new URL('./sounds-dock.css?v=4740',import.meta.url).href;
   document.head.append(css);
   let state={connected:false,media:[],active:[],project:''};
   let project='',prefs=defaults(),expanded=false,collapsed=false,category='all',search='',mediaKind='sound',floating=false;
@@ -74,6 +74,10 @@ export function mountSoundDock({send,refresh,isGM,openSettings}){
   header.append(title,actionsHead);
   const status=el('p','ss-status');status.setAttribute('role','status');status.textContent='Connexion SoundShow en cours…';
   const audience=el('p','ss-status');audience.id='soundshow-audience';audience.setAttribute('role','status');audience.hidden=true;
+  const setup=el('div','ss-setup');
+  const setupText=el('p',null,'Lance le connecteur Windows, puis ouvre ta table depuis celui-ci.');
+  const setupButton=el('button','ss-category','Configurer SoundShow');setupButton.type='button';setupButton.onclick=()=>openSettings?.();
+  setup.append(setupText,setupButton);
   const resizer=el('div','ss-resize-handle');resizer.title='Redimensionner la fenêtre SoundShow';resizer.setAttribute('aria-label','Ajuster la largeur du panneau SoundShow');
   const playerHost=el('div','ss-player-host');
   const controls=el('div','ss-controls');
@@ -111,7 +115,13 @@ export function mountSoundDock({send,refresh,isGM,openSettings}){
   }
   const hint=el('p','ss-help','Les boucles, fondus, volumes et sorties audio restent ceux du projet SoundShow. Les actions attribuées aux clics dans Les Archives sont enregistrées uniquement ici.');
   settings.append(summary,fields,hint);
-  panel.append(resizer,header,status,audience,playerHost,controls,fileActions,mode,categories,scroll,settings);
+  const globalActions=el('div','ss-controls');
+  const stopAll=el('button','ss-category','Tout arrêter'),fadeAll=el('button','ss-category','Tout en fondu');
+  stopAll.type=fadeAll.type='button';
+  stopAll.onclick=()=>void fileCommand({type:'stop_all'});
+  fadeAll.onclick=()=>void fileCommand({type:'fade_out_all'});
+  globalActions.append(fadeAll,stopAll);
+  panel.append(resizer,header,status,audience,setup,playerHost,globalActions,controls,fileActions,mode,categories,scroll,settings);
   app.append(panel);
   const miniPlayer=mountMiniPlayer(playerHost,{send,isGM,readState:()=>state});
   function clamp(x,min,max){return Math.max(min,Math.min(max,x));}
@@ -235,6 +245,11 @@ export function mountSoundDock({send,refresh,isGM,openSettings}){
     fileActions.hidden=mode.hidden=!films||!state.instantVideo;
     pick.disabled=!state.videoReady;
     end.hidden=!state.quickPlaying;
+    const connected=state.connected===true;
+    setup.hidden=connected;
+    setupText.textContent=state.setupAvailable?'Le connecteur est relié. Connecte SoundShow dans son onglet pour afficher tes sons.':'Lance le connecteur Windows, puis ouvre ta table depuis celui-ci.';
+    playerHost.hidden=globalActions.hidden=controls.hidden=categories.hidden=settings.hidden=!connected;
+    stopAll.disabled=fadeAll.disabled=!connected;
     mode.textContent=state.projection==='audio'?'Projection SoundShow · image et son':state.projection==='silent'?'Projection SoundShow · image seule':
       'Pour lancer toute vidéo depuis SoundShow, partage sa fenêtre de projection dans le connecteur.';
     report(state.connected?(project||'SoundShow')+' · '+state.media.filter(e=>e.kind===mediaKind).length+(films?' vidéo(s)':' son(s)'):'SoundShow non relié · ouvre les réglages de connexion.');
@@ -349,13 +364,14 @@ export function mountSoundDock({send,refresh,isGM,openSettings}){
     if(disposed||!value||typeof value!=='object')return;
     const incoming={
       connected:value.connected===true,instantVideo:value.instantVideo===true,videoReady:value.videoReady===true,quickPlaying:value.quickPlaying===true,projection:value.projection,
+      setupAvailable:value.setupAvailable===true,
       project:String(value.project||'').slice(0,160),
       media:Array.isArray(value.media)?value.media.slice(0,500):[],
       active:Array.isArray(value.active)?value.active.slice(0,100):[]
     };
     const changedProject=project!==incoming.project;
     const sig=JSON.stringify([incoming.connected,incoming.project,incoming.media,
-      incoming.active.map(p=>[p.id,p.source,p.kind]),incoming.instantVideo,incoming.videoReady,incoming.quickPlaying,incoming.projection]);
+      incoming.active.map(p=>[p.id,p.source,p.kind]),incoming.instantVideo,incoming.videoReady,incoming.quickPlaying,incoming.projection,incoming.setupAvailable]);
     state=incoming;miniPlayer.update(value);
     if(sig===lastSignature)return;
     lastSignature=sig;

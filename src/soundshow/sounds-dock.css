@@ -114,3 +114,4 @@ body.soundshow-sounds-open #soundshow-sounds-dock.ss-moved{right:auto!important}
 #soundshow-sounds-dock.ss-moved{right:auto!important}
 
 #soundshow-sounds-panel [hidden]{display:none!important}
+#soundshow-sounds-panel .ss-setup{padding:10px 14px;margin:6px 12px;border:1px solid #d7b77544;border-radius:10px;background:#282334}#soundshow-sounds-panel .ss-setup p{margin:0 0 10px}#soundshow-sounds-panel [hidden]{display:none!important}

@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import contextlib
 import hmac
 import ipaddress
 import json
 import math
+import os
 import re
 import secrets
 import sys
@@ -18,9 +20,72 @@ from urllib.parse import urlsplit
 
 from aiohttp import ClientConnectorError, ClientSession, ClientTimeout, TraceConfig, WSServerHandshakeError, WSMsgType, web
 
-VERSION = '0.4.0'
+VERSION = '0.5.0'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
 REPO = Path(__file__).resolve().parent.parent
+
+
+class ConnectionStore:
+    """Credentials encrypted for the signed-in Windows user, never sent to pages."""
+    def __init__(self, path=None):
+        self.path = path or Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'ArchivesImaginaire' / 'SoundShow' / 'connection.dat'
+        self.available = sys.platform == 'win32'
+
+    @staticmethod
+    def protect(data, decrypt=False):
+        import ctypes
+        from ctypes import wintypes
+        class Blob(ctypes.Structure):
+            _fields_ = [('size', wintypes.DWORD), ('data', ctypes.POINTER(ctypes.c_ubyte))]
+        source = ctypes.create_string_buffer(data)
+        incoming = Blob(len(data), ctypes.cast(source, ctypes.POINTER(ctypes.c_ubyte)))
+        outgoing = Blob()
+        crypt = ctypes.WinDLL('crypt32', use_last_error=True)
+        kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel.LocalFree.argtypes = [ctypes.c_void_p]
+        kernel.LocalFree.restype = ctypes.c_void_p
+        # CRYPTPROTECT_UI_FORBIDDEN: no desktop prompts during automatic reconnect.
+        if decrypt:
+            fn = crypt.CryptUnprotectData
+            fn.argtypes = [ctypes.POINTER(Blob), ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(Blob)]
+            ok = fn(ctypes.byref(incoming), None, None, None, None, 1, ctypes.byref(outgoing))
+        else:
+            fn = crypt.CryptProtectData
+            fn.argtypes = [ctypes.POINTER(Blob), wintypes.LPCWSTR, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(Blob)]
+            ok = fn(ctypes.byref(incoming), 'Archives SoundShow', None, None, None, 1, ctypes.byref(outgoing))
+        if not ok:
+            raise OSError('Windows ne peut pas protéger ces réglages.')
+        try:
+            return ctypes.string_at(outgoing.data, outgoing.size)
+        finally:
+            kernel.LocalFree(outgoing.data)
+
+    def load(self):
+        if not self.available or not self.path.exists():
+            return None
+        try:
+            if self.path.stat().st_size > 32768:
+                return None
+            value = json.loads(self.protect(base64.b64decode(self.path.read_bytes(), validate=True), decrypt=True))
+            url = local_soundshow_url(value['url'])
+            password = value['password']
+            if not isinstance(password, str) or not 1 <= len(password) <= 1024:
+                return None
+            return {'url':url, 'password':password}
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def save(self, url, password):
+        if not self.available:
+            raise OSError('La mémorisation protégée est disponible dans le connecteur Windows.')
+        protected = base64.b64encode(self.protect(json.dumps({'url':url, 'password':password}).encode('utf-8')))
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.path.with_suffix('.tmp')
+        temporary.write_bytes(protected)
+        temporary.replace(self.path)
+
+    def forget(self):
+        self.path.unlink(missing_ok=True)
 
 
 def finite(value, default=0.0, low=0.0, high=864000.0):
@@ -169,7 +234,7 @@ def local_soundshow_url(value):
 
 
 class Bridge:
-    def __init__(self, key=None):
+    def __init__(self, key=None, store=None):
         self.key = key or secrets.token_urlsafe(32)
         self.model = ShowState()
         self.status = 'disconnected'
@@ -179,10 +244,15 @@ class Bridge:
         self.demo = False
         self.demo_started = 0
         self.remote_ws = None
+        self.store = store
+        self.remembered = bool(store and store.load())
+        self.pending_credentials = None
+        self.settings_warning = ''
 
     def packet(self):
         return {'type':'show', 'version':VERSION, 'status':self.status, 'message':self.message,
-                'simulation':self.demo, 'remote':self.model.remote(), **self.model.public()}
+                'simulation':self.demo, 'remembered':self.remembered, 'settingsWarning':self.settings_warning,
+                'remote':self.model.remote(), **self.model.public()}
 
     async def publish(self):
         packet = self.packet()
@@ -194,6 +264,7 @@ class Bridge:
 
     async def cancel(self):
         self.remote_ws = None
+        self.pending_credentials = None
         if self.task:
             self.task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -202,8 +273,13 @@ class Bridge:
         self.model = ShowState()
         self.demo = False
 
-    async def connect(self, url, password):
+    async def connect(self, url, password, remember=False):
         await self.cancel()
+        self.settings_warning = ''
+        self.pending_credentials = (url, password) if remember and self.store and self.store.available else None
+        if not remember and self.store:
+            self.store.forget()
+            self.remembered = False
         self.task = asyncio.create_task(self.listen(url, password))
 
     async def listen(self, url, password):
@@ -237,6 +313,13 @@ class Bridge:
                             if message.type == WSMsgType.TEXT:
                                 data = json.loads(message.data)
                                 if self.model.apply(data):
+                                    if data.get('type') == 'state' and self.pending_credentials:
+                                        credentials, self.pending_credentials = self.pending_credentials, None
+                                        try:
+                                            self.store.save(*credentials)
+                                            self.remembered = True
+                                        except OSError:
+                                            self.settings_warning = 'Connexion établie, mais les réglages n’ont pas pu être mémorisés sur ce PC.'
                                     self.status, self.message = 'connected', 'SoundShow connecté — les raccourcis sont suivis.'
                                     await self.publish()
                             elif message.type in (WSMsgType.CLOSE, WSMsgType.CLOSED, WSMsgType.ERROR):
@@ -397,11 +480,27 @@ def create_app(bridge=None):
         try:
             url = local_soundshow_url(body.get('url',''))
             password = body.get('password','')
+            saved = bridge.store.load() if bridge.store else None
+            if password == '' and saved and saved['url'] == url:
+                password = saved['password']
             if not isinstance(password,str) or not 1 <= len(password) <= 1024:
                 raise ValueError('Définis un mot de passe dans SoundShow et recopie-le ici.')
         except (ValueError, AttributeError) as exc:
             return web.json_response({'error':str(exc)},status=400)
-        await bridge.connect(url,password)
+        await bridge.connect(url,password,remember=body.get('remember') is True)
+        return web.json_response({'ok':True})
+
+    async def settings(request):
+        saved = bridge.store.load() if bridge.store else None
+        return web.json_response({'address':saved['url'] if saved else 'ws://127.0.0.1:8080/ws',
+            'saved':bool(saved), 'rememberAvailable':bool(bridge.store and bridge.store.available)})
+
+    async def forget(request):
+        if bridge.store:
+            bridge.store.forget()
+        bridge.pending_credentials = None
+        bridge.remembered = False
+        await bridge.publish()
         return web.json_response({'ok':True})
 
     async def disconnect(request):
@@ -452,6 +551,8 @@ def create_app(bridge=None):
             await client.close(code=1001)
 
     app.router.add_post('/api/connect',connect)
+    app.router.add_post('/api/settings',settings)
+    app.router.add_post('/api/forget',forget)
     app.router.add_post('/api/disconnect',disconnect)
     app.router.add_post('/api/demo',demo)
     app.router.add_post('/api/control',control)
@@ -463,11 +564,14 @@ def create_app(bridge=None):
 
 
 async def run(args):
-    bridge = Bridge()
+    bridge = Bridge(store=ConnectionStore())
     runner = web.AppRunner(create_app(bridge),access_log=None)
     await runner.setup()
     site = web.TCPSite(runner,'127.0.0.1',args.port)
     await site.start()
+    saved = bridge.store.load()
+    if saved:
+        await bridge.connect(saved['url'], saved['password'], remember=True)
     port = site._server.sockets[0].getsockname()[1]
     url = f'http://127.0.0.1:{port}/#key={bridge.key}'
     print(f'Archives — SoundShow {VERSION}\nGarde cette fenêtre et le navigateur ouverts. Ferme avec Ctrl+C.\n{url}',flush=True)

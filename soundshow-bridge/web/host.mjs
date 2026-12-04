@@ -86,6 +86,7 @@ function refreshOffers(){
 function stateForGM(){
   return {connected:show?.status==='connected'||show?.status==='simulation',simulation:show?.status==='simulation',
     ...(show?.remote||{media:[],active:[]}),instantVideo:true,videoReady:!!videoSession(),quickPlaying:!!quick,
+    setupAvailable:true,connectorVersion:show?.version||'0.5.0',
     projection:projection?(projection.getAudioTracks().some(t=>t.readyState==='live')?'audio':'silent'):'off'};
 }
 function sendRemoteState(){
@@ -95,6 +96,11 @@ function sendRemoteState(){
   }
 }
 async function localCommand(command){
+  if(command?.type==='focus_connector'){
+    window.focus();$('setup-connection').scrollIntoView({behavior:'smooth'});
+    text('link-status','Les réglages SoundShow sont ouverts dans cet onglet du connecteur.');
+    return {message:'Reviens à l’onglet « Archives — SoundShow » pour régler la connexion ou partager la projection.'};
+  }
   if(command?.type==='show_local_video'){
     if(!videoSession())throw Error('La liaison vidéo est en cours de connexion.');
     if(!(command.file instanceof File)||!command.file.size)throw Error('Choisis un fichier vidéo sur ton PC.');
@@ -157,6 +163,7 @@ function connectEvents() {
     if (!show || signature !== JSON.stringify([show.project,show.videos])) { show = next;renderVideos(); }
     else show = next;
     text('show-status',show.message);
+    updateSetup();
     if(['connected','simulation'].includes(show.status)){
       if(!sessionStopped&&(!peer||peer.destroyed))prepare();
       void autoRestoreFiles(); // Only previously authorized files can be loaded silently.
@@ -232,7 +239,7 @@ function renderVideos() {
 }
 function send(entry,data) { if (entry.connection.open) entry.connection.send(data); }
 function broadcast(data) { for (const entry of clients.values()) if (entry.ready) send(entry,data); }
-function audience() { text('audience',[...clients.values()].filter(x=>x.ready && x.mode==='view').length+' lecteur(s) connecté(s).');diagnostic(); }
+function audience() { text('audience',[...clients.values()].filter(x=>x.ready && x.mode==='view').length+' lecteur(s) connecté(s).');diagnostic();sendRemoteState(); }
 function targetStream(entry){
   if(sessionStopped||closing)return null;
   return entry.warm?(stream||standby):(playback.active?stream:null);
@@ -442,7 +449,44 @@ function stopSession() {
   clearSource();for(const entry of clients.values())entry.connection.close();clients.clear();peer?.destroy();peer=null;secret='';refreshOffers();sendRemoteState();
   $('pair-code').value='';$('copy').disabled=$('stop-session').disabled=true;text('peer-status','Diffusion terminée. Prépare une nouvelle connexion pour reprendre.');audience();
 }
-$('connection').onsubmit=async event=>{event.preventDefault();primeAudio();try{await api('connect',{url:$('address').value.trim(),password:$('password').value});$('password').value='';}catch(error){text('show-status',error.message);}};
+let editingConnection=false,settingsReady=false;
+function updateSetup(){
+  const connected=show?.status==='connected';
+  $('show-status').dataset.ready=String(connected);
+  $('connection').hidden=connected&&!editingConnection;
+  $('first-run').hidden=connected;
+  $('edit-connection').hidden=!connected;
+  $('forget-connection').hidden=!show?.remembered;
+  if(show?.remembered){$('password').required=false;$('password').placeholder='Déjà mémorisé sur ce PC';}
+  text('saved-status',show?.settingsWarning||(show?.remembered?'Réglages mémorisés sur ce PC. La prochaine connexion sera automatique.':''));
+  $('connect-button').disabled=!settingsReady||show?.status==='connecting';
+  if(!connected&&show?.status!=='connecting')$('password').required=!show?.remembered;
+}
+async function loadSettings(){
+  try{
+    const saved=await api('settings');
+    // Do not overwrite an address while the MJ is already typing.
+    if(document.activeElement!==$('address'))$('address').value=saved.address;
+    $('remember').disabled=!saved.rememberAvailable;$('remember').checked=saved.rememberAvailable;
+    if(!saved.rememberAvailable)$('remember').parentElement.hidden=true;
+    $('password').required=!saved.saved;
+    if(saved.saved)$('password').placeholder='Déjà mémorisé sur ce PC';
+  }catch{ text('saved-status','Réglages indisponibles. Tu peux saisir ta connexion pour cette séance.'); }
+  finally{settingsReady=true;updateSetup();}
+}
+$('edit-connection').onclick=()=>{editingConnection=!editingConnection;updateSetup();if(editingConnection)$('password').focus();};
+$('forget-connection').onclick=async()=>{
+  try{await api('forget');$('password').required=true;$('password').placeholder='Le mot de passe du serveur distant';
+    $('remember').checked=false;editingConnection=true;updateSetup();text('saved-status','Réglages oubliés. La connexion actuelle reste active.');}
+  catch(error){text('saved-status',error.message);}
+};
+$('connection').onsubmit=async event=>{
+  event.preventDefault();primeAudio();$('connect-button').disabled=true;
+  try{await api('connect',{url:$('address').value.trim(),password:$('password').value,remember:$('remember').checked});
+    editingConnection=false;$('password').value='';}
+  catch(error){text('show-status',error.message);}
+  finally{updateSetup();}
+};
 $('demo-init').onclick=()=>{primeAudio();void api('demo',{action:'init'}).catch(error=>text('show-status',error.message));};
 document.querySelectorAll('[data-demo]').forEach(button=>button.onclick=()=>void api('demo',{action:button.dataset.demo}).catch(error=>text('show-status',error.message)));
 $('share-projection').onclick=startProjection;$('stop-projection').onclick=releaseProjection;
@@ -454,4 +498,4 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('pair-code
 window.addEventListener('pagehide',()=>{closing=true;clearTimeout(wsTimer);stopLinkTimer();ws?.close();stopSession();for(const [grant,protocol] of [[mainGrant,autoLinkProtocol],[linkCandidate,linkProtocol]]){
     if(grant?.accepted)grant.source.postMessage({protocol,challenge:grant.challenge,type:'disconnected'},archivesOrigin);
   }for(const track of standby?.getTracks()||[])track.stop();void audioContext?.close();},{once:true});
-if(!key)text('show-status','Rouvre le connecteur depuis son programme pour obtenir ton accès administrateur.');else connectEvents();
+if(!key)text('show-status','Rouvre le connecteur depuis son programme pour obtenir ton accès administrateur.');else{connectEvents();void loadSettings();}
