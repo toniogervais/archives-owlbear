@@ -296,9 +296,10 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         server=TestServer(web.Application(),host='127.0.0.1');await server.start_server()
         url=str(server.make_url('/ws')).replace('http:','ws:');await server.close()
         await self.bridge.connect(url,'SENSITIVE_PASSWORD')
-        for _ in range(100):
-            if self.bridge.status=='disconnected' and 'Impossible de joindre' in self.bridge.message:break
-            await asyncio.sleep(.01)
+        # Windows can take several seconds to reject a closed TCP port.
+        async with asyncio.timeout(7):
+            while not (self.bridge.status=='disconnected' and 'Impossible de joindre' in self.bridge.message):
+                await asyncio.sleep(.01)
         self.assertEqual(self.bridge.status,'disconnected')
         self.assertIn('adresse et le port',self.bridge.message)
         self.assertNotIn('SENSITIVE_PASSWORD',json.dumps(self.bridge.packet()))
