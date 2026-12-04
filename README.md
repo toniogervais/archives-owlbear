@@ -1,8 +1,8 @@
-## V4.75 — anciennes sauvegardes et autre ordinateur
+## V4.75.1 — anciennes sauvegardes et autre ordinateur
 
 Dans **Sauvegardes**, chaque ancienne version a un bouton **Supprimer cette version**, avec la confirmation existante et le nettoyage des fichiers. La sélection multiple reste disponible. L’état du stockage précise si la suppression est activée dans le projet Supabase. Si elle manque, le parcours donne le script existant, un lien vers le bon projet et **Vérifier après la mise à jour**. Cette activation concerne la base une fois pour tous les appareils ; une publication web ne l’exécute pas.
 
-**Utiliser un autre ordinateur** donne le lien de configuration publique. Il faut se connecter avec le même compte MJ, choisir sa session et reprendre sa dernière sauvegarde avant de la modifier. Aucun mot de passe ni jeton de connexion n’est placé dans ce lien. La limite existante par archive reste 2 Go et dépend de l’espace du projet Supabase. Les essais locaux ne confirment pas l’activation du projet réel de l’utilisateur.
+**Utiliser un autre ordinateur** donne le lien de configuration publique. Il faut se connecter avec le même compte MJ, choisir sa session et reprendre sa dernière sauvegarde avant de la modifier. Le lien remplace aussi une ancienne configuration Owlbear sur un ordinateur déjà utilisé. Aucun mot de passe ni jeton de connexion n’est placé dans ce lien. La limite existante par archive reste 2 Go et dépend de l’espace du projet Supabase. Les essais locaux ne confirment pas l’activation du projet réel de l’utilisateur.
 
 ## V4.74 — SoundShow, configuration en deux étapes
 

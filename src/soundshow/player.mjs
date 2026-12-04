@@ -1,4 +1,4 @@
-import {SoundShowConnection} from './connection.mjs?v=4750';
+import {SoundShowConnection} from './connection.mjs?v=4751';
 export function mountPlayer({container=document.body,onPlayback=()=>{},onStatus=()=>{},onState=()=>{},close,showWaiting=false}={}) {
   if(!document.querySelector('[data-soundshow-style]')){
     const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./player.css?v=4400',import.meta.url).href;

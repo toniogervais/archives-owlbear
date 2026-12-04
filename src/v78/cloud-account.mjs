@@ -4,6 +4,7 @@ export function restoreConnectionLink(){
  if(!isGM()||!location.hash.startsWith('#archives-cloud='))return false;
  try{
   const value=publicConnection(JSON.parse(decodeURIComponent(location.hash.slice('#archives-cloud='.length))));
+  localStorage.setItem('archives_owlbear_public_config_v27',JSON.stringify(value));
   localStorage.setItem('archives_supabase_url',value.url);localStorage.setItem('archives_supabase_public_key',value.key);
   const url=document.getElementById('ac-url'),key=document.getElementById('ac-key');if(url)url.value=value.url;if(key)key.value=value.key;
   history.replaceState(null,'',location.pathname+location.search);return true;
@@ -24,7 +25,7 @@ export function mountAccount(view,onChange){
  }
  const share=button('Lien pour un autre appareil',async()=>{
   try{
-   const connection=publicConnection({url:document.getElementById('ac-url')?.value,key:document.getElementById('ac-key')?.value}),url=new URL('../../archives.html',import.meta.url);url.search='?resume=1&v=4750';url.hash='archives-cloud='+encodeURIComponent(JSON.stringify(connection));
+   const connection=publicConnection({url:document.getElementById('ac-url')?.value,key:document.getElementById('ac-key')?.value}),url=new URL('../../archives.html',import.meta.url);url.search='?resume=1&v=4751';url.hash='archives-cloud='+encodeURIComponent(JSON.stringify(connection));
    link.value=url.href;link.hidden=false;link.focus();link.select();
    try{await navigator.clipboard.writeText(url.href);message.textContent='Lien copié. Ouvre-le sur l’autre appareil, connecte-toi avec le même compte MJ et choisis « Reprendre la dernière sauvegarde ».'}
    catch{message.textContent='Copie ce lien et ouvre-le sur l’autre appareil. Connecte-toi avec le même compte MJ pour retrouver tes sessions.'}
