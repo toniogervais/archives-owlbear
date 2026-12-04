@@ -873,7 +873,7 @@ body.player-mode #archives-home-fab{display:flex!important}
 @media(max-width:680px){#player-cell-detail{padding:8px}#player-cell-detail .pcd-card{grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:98vw;height:94vh;max-height:94vh;overflow:auto}#player-cell-detail .pcd-left{border-right:1px solid rgba(212,175,55,.25);border-bottom:0}#player-cell-detail .pcd-image{height:clamp(220px,58vh,600px)}#player-cell-detail .pcd-left,#player-cell-detail .pcd-right{padding:10px}#player-cell-detail .pcd-title{font-size:19px;margin-right:28px}#player-cell-detail .pcd-description,#player-cell-detail .pcd-item{font-size:13px}#player-cell-detail .pcd-image-viewer{padding:60px 8px 8px}}@media(max-width:420px){#player-cell-detail .pcd-card{grid-template-columns:1fr;grid-template-rows:auto auto}#player-cell-detail .pcd-left{border-right:0;border-bottom:1px solid rgba(212,175,55,.25)}}
 </style>
 
-<meta name="archives-version" content="4.74.0 — SoundShow : configuration simple">
+<meta name="archives-version" content="4.75.0 — Sauvegardes et accès depuis un autre appareil">
 <style id="v44-sync-diagnostic-css">
 #archives-sync-diag-open{opacity:1;cursor:pointer;color:#e7c97e;font-size:25px;line-height:1}
 #archives-sync-diag-open:hover{background:rgba(212,175,55,.16)}
@@ -6056,7 +6056,7 @@ window.DuneApp = (function() {
 
     openPlayerTab: function() {
       var baseUrl = window.location.href.split("?")[0].split("#")[0];
-      window.open(baseUrl + "?ro=1&v=4740" + (state.liveRoomId ? ("&room=" + encodeURIComponent(state.liveRoomId)) : ""), "_blank");
+      window.open(baseUrl + "?ro=1&v=4750" + (state.liveRoomId ? ("&room=" + encodeURIComponent(state.liveRoomId)) : ""), "_blank");
     },
 
     exportPlayerProgression: function() {
@@ -7227,14 +7227,14 @@ window.ArchivesRevealJournal={start,stop,refresh:()=>monitor?monitor.refresh():P
 })();
 </script>
 <link rel="stylesheet" href="./src/v56/bridge.css?v=4700">
-<script type="module" src="./src/v56/relay.mjs?v=4740"></script>
+<script type="module" src="./src/v56/relay.mjs?v=4750"></script>
 <script type="module" src="./src/v56/navigation.mjs?v=4700"></script>
 <script type="module" src="./src/v58/main-relay.mjs?v=4700"></script>
 <script type="module" src="./src/v58/transfer-ui.mjs?v=4700"></script>
 <script type="module" src="./src/v60/library.mjs?v=4700"></script>
 <script defer src="./src/v54/polish.js"></script>
 <script type="module" src="./src/v62/motion.mjs?v=4210"></script>
-<script type="module" src="./src/v63/workbench.mjs?v=4700"></script>
+<script type="module" src="./src/v63/workbench.mjs?v=4750"></script>
 </body>
 </html>
 <style id="v19-player-reveal-transitions">
@@ -7493,7 +7493,7 @@ body.player-mode .player-cell-resize:hover{opacity:1}
 <script type="module" src="./src/v65/cell-picture.mjs?v=4700"></script>
 <script type="module" src="./src/v70/player-image.mjs?v=4700"></script>
 <script type="module" src="./src/v65/storage.mjs?v=4700"></script>
-<script type="module" src="./src/soundshow/archives.mjs?v=4740"></script>
+<script type="module" src="./src/soundshow/archives.mjs?v=4750"></script>
 <script type="module" src="./src/v66/workspace.mjs?v=4700"></script>
 <link rel="stylesheet" href="./src/v80/npc-sheet.css?v=4700">
 <script type="module" src="./src/v81/npc-import.mjs?v=4700"></script>

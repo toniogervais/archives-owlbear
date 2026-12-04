@@ -1,7 +1,7 @@
 const crypto=require('node:crypto');
 const owner='11111111-1111-4111-8111-111111111111';
 function backend(){
- const campaigns=[],versions=[],objects=new Map(),calls=[],heads=new Map(),jobs=new Map();let failRemove=false;
+ const campaigns=[],versions=[],objects=new Map(),calls=[],heads=new Map(),jobs=new Map();let failRemove=false,management=true;
  const catalog=id=>({max_bytes:2147483648,revision:heads.get(id)||0,backups:versions.filter(row=>row.campaign_id===id).slice().reverse(),cleanup_pending:[...jobs.values()].filter(job=>job.campaign_id===id).length,cleanup_bytes:[...jobs.values()].filter(job=>job.campaign_id===id).reduce((sum,job)=>sum+job.byte_size,0)});
  async function receive(source,request){
   calls.push({op:request.op,table:request.table,source:source.page.url()});
@@ -21,6 +21,7 @@ function backend(){
   }
   if(request.op==='rpc'){
    const a=request.args,id=a.p_campaign_id;
+   if(!management&&request.name!=='archives_commit_backup')return {error:{code:'PGRST202',message:'Backup management function missing'}};
    if(request.name==='archives_backup_catalog')return {data:catalog(id)};
    if(request.name==='archives_pending_backup_cleanup')return {data:[...jobs.values()].filter(job=>job.campaign_id===id)};
    if(request.name==='archives_finish_backup_cleanup'){for(const target of a.p_ids)jobs.delete(target);return {data:null}};
@@ -43,7 +44,7 @@ function backend(){
   }
   throw Error('Unknown fixture operation '+request.op);
  }
- return {campaigns,versions,objects,calls,heads,jobs,receive,failCleanup:value=>{failRemove=value}};
+ return {campaigns,versions,objects,calls,heads,jobs,receive,failCleanup:value=>{failRemove=value},setManagement:value=>{management=value}};
 }
 function initCloud(){
  if(location.origin!=='https://archives.test')return;

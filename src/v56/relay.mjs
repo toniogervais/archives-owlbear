@@ -1,9 +1,9 @@
 import {
   createNotice, editEvent, isPacket, localWire, packet, validLiveRoom, validPairing, validRoomId
 } from "./link.mjs?v=4590";
-import { installCentral } from "./central.mjs?v=4740";
+import { installCentral } from "./central.mjs?v=4750";
 import { dialFallback } from "./peer.mjs?v=4590";
-import { installOwlEditor, installOwlPlayer } from "../v57/editor.mjs?v=4590";
+import { installOwlEditor, installOwlPlayer } from "../v57/editor.mjs?v=4750";
 import { localEditor, localViewer } from "../v57/room.mjs?v=4590";
 
 const api = window.ArchivesRelay;

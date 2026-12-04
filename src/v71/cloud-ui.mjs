@@ -1,10 +1,10 @@
 import {button,element,isGM,nativeEditor,notice,sheet} from '../v63/ui.mjs?v=4590';
 import {editEvent} from '../v56/link.mjs?v=4590';
-import {createCloud,cloudError} from './cloud.mjs?v=4590';
+import {createCloud,cloudError} from './cloud.mjs?v=4750';
 import {autoBackup} from './autosave.mjs?v=4590';
 import {campaignRequest} from './campaign-io.mjs?v=4590';
 import {downloadArchive} from './download.mjs';
-import {mountAccount} from '../v78/cloud-account.mjs?v=4590';
+import {mountAccount} from '../v78/cloud-account.mjs?v=4750';
 const cloud = createCloud(() => {
   if (!isGM()) throw Error('Commande réservée au maître de jeu.');
   if (!window.ArchivesCloudBridge) throw Error('Ouvre « Comptes & campagnes » pour connecter ton compte MJ.');
@@ -72,7 +72,7 @@ export function mountCloudBackups(view,inspect,{localDownload}={}) {
   section.append(actions);
   const label=element('label','Session à retrouver'),select=element('select');select.id='archives-online-campaign';label.htmlFor=select.id;section.append(label,select);
   const controls=element('div',null,'studio-actions'),enable=button('Activer la sauvegarde automatique',() => { void enableSelected(); }),save=button('Enregistrer en ligne',() => { void saveNow(); },'primary'),pause=button('Suspendre sur cet appareil',() => { engine?.pause();renderControls(); });
-  save.id='archives-save-online';actions.append(save);if(localDownload)actions.append(localDownload);
+  save.id='archives-save-online';actions.append(save,button('Utiliser un autre ordinateur',()=>account.share()));if(localDownload)actions.append(localDownload);
   const resume=button('Reprendre la dernière sauvegarde',()=>{if(rows[0])void openVersion(rows[0])},'primary');resume.id='archives-resume-online';section.append(resume);
   controls.append(enable,pause);
   const conflict=element('section',null,'backup-conflict');conflict.id='archives-backup-conflict';conflict.hidden=true;conflict.setAttribute('role','region');conflict.setAttribute('aria-label','Conserver les deux versions');
@@ -91,6 +91,7 @@ export function mountCloudBackups(view,inspect,{localDownload}={}) {
   const createRow=element('div',null,'studio-actions'),name=element('input');name.placeholder='Nom de la nouvelle campagne';name.setAttribute('aria-label','Nom de la nouvelle campagne en ligne');
   name.id='archives-backup-name';name.placeholder='Nom de ma session';const nameLabel=element('label','Nom de ma session');nameLabel.htmlFor=name.id;heading.after(nameLabel,name);
   createRow.append(button('Sauvegarder dans une nouvelle campagne',() => { void create(); }));more.firstElementChild.after(createRow);
+  const storageState=element('p','','studio-hint');storageState.id='archives-backup-storage-status';storageState.setAttribute('role','status');section.append(storageState);
   const setup=element('details'),summary=element('summary','Activer ou mettre à jour le stockage');
   const link=element('a','Ouvrir le script SQL');link.href=new URL('../../sql/archives-cloud-backups-v449.sql',import.meta.url).href;link.target='_blank';link.rel='noopener';
   const script=element('textarea');script.readOnly=true;script.hidden=true;script.setAttribute('aria-label','Script SQL des sauvegardes');script.style.cssText='display:block;width:100%;min-height:220px;margin-top:10px;font:12px/1.5 monospace';script.style.display='none';
@@ -102,8 +103,10 @@ export function mountCloudBackups(view,inspect,{localDownload}={}) {
       status.textContent='Le script est sélectionné. Fais Ctrl + C (ou Copier sur tablette), puis colle-le dans SQL Editor de Supabase et clique sur Run.';
     }catch(error){status.textContent=error.message+' Utilise le lien « Ouvrir le script SQL ».'}
   }
-  setup.append(summary,element('p','Exécute ce script une fois dans SQL Editor de ton projet Supabase pour activer les sauvegardes et leur suppression. Les campagnes et sauvegardes existantes sont conservées.','studio-hint'),link,
-    button('Afficher le script',()=>{void showScript()}),button('Copier le script',()=>{void showScript(true)}),script);more.append(setup);section.append(account.node,refresh);content.prepend(section);
+  const dashboard=element('a','Ouvrir mon projet Supabase');dashboard.target='_blank';dashboard.rel='noopener';dashboard.hidden=true;
+  const verify=button('Vérifier après la mise à jour',async()=>{if(working)return;busy(true);try{const ok=await list();if(ok!==false&&select.value){status.textContent=catalog.canDelete?'Sauvegarde et suppression disponibles. La configuration vaut pour tous tes ordinateurs.':'La gestion des sauvegardes n’est pas encore activée dans ce projet. Copie le script, ouvre le projet Supabase, colle-le dans SQL Editor puis clique sur Run.';if(catalog.canDelete)setup.open=false;}else if(!select.value)status.textContent='Choisis une session à retrouver pour vérifier ses sauvegardes.';}finally{busy(false);renderControls();syncSelection()}});
+  setup.append(summary,element('p','Cette activation se fait une seule fois sur le projet Supabase. Elle ne demande aucune réinstallation des Archives et vaut pour tous tes ordinateurs. Copie le script, ouvre le projet ci-dessous, colle-le dans SQL Editor, puis clique sur Run. Reviens ensuite vérifier ici. Les campagnes et sauvegardes existantes sont conservées.','studio-hint'),dashboard,link,
+    button('Afficher le script',()=>{void showScript()}),button('Copier le script',()=>{void showScript(true)}),verify,script);more.append(setup);section.append(account.node,refresh);content.prepend(section);
   let rows=[],campaigns=[],ctx,closed=false,working=false,loading=true,sequence=0,releasePreview,catalog={revision:0,canDelete:false,cleanupPending:0,cleanupBytes:0};
   const selected=new Set();
   const update=event => { if(!closed){state.textContent=stateText(event.detail);state.dataset.state=event.detail.state;renderControls();} };
@@ -116,6 +119,9 @@ export function mountCloudBackups(view,inspect,{localDownload}={}) {
   function busy(value){working=value;view.busy(value);}
   function confirmed(result){const value=result||engine?.status();if(!['saved','pending'].includes(value?.state)||!value.binding?.savedAt){const error=Error(value?.message||'L’enregistrement en ligne n’a pas été confirmé. Ta session reste sur cet appareil.');error.code=value?.state==='conflict'?'CONFLICT':undefined;throw error;}return value;}
   function syncSelection() {
+    if(ctx?.project){const ref=new URL(ctx.project).hostname.split('.')[0];dashboard.href='https://supabase.com/dashboard/project/'+encodeURIComponent(ref)+'/sql/new';dashboard.hidden=false;}else dashboard.hidden=true;
+    storageState.textContent=ctx&&select.value?(catalog.canDelete?'Stockage prêt · suppression disponible. Projet : '+new URL(ctx.project).hostname:'Suppression à activer une seule fois dans ce projet Supabase. Ouvre « Activer ou mettre à jour le stockage ».'):'Connecte ton compte MJ et choisis une session pour vérifier le stockage.';
+
     for(const input of versions.querySelectorAll('input[data-select-backup]'))input.checked=selected.has(input.dataset.selectBackup);
     const picked=rows.filter(row=>selected.has(row.id));
     remove.disabled=working||!picked.length;remove.textContent='Supprimer la sélection'+(picked.length?' ('+picked.length+')':'');
@@ -162,7 +168,7 @@ export function mountCloudBackups(view,inspect,{localDownload}={}) {
         choice.onchange=()=>{if(choice.checked)selected.add(row.id);else selected.delete(row.id);syncSelection()};
         const title=element('label');title.style.cssText='display:flex;align-items:center;gap:10px';title.append(choice,element('h4',date(row.created_at)));
         card.append(title,element('p',(row.summary?.cells || 0)+' cellule(s) · '+(row.summary?.images || 0)+' image(s) · '+bytes(row.byte_size),'studio-hint'),
-          button('Ouvrir cette version…',() => { void openVersion(row); }),button('Télécharger sur cet appareil',()=>{void downloadVersion(row)}));versions.append(card);
+          button('Ouvrir cette version…',() => { void openVersion(row); }),button('Télécharger sur cet appareil',()=>{void downloadVersion(row)}),button('Supprimer cette version',()=>{selected.clear();selected.add(row.id);syncSelection();void removeSelected()}));versions.append(card);
       }
       if(!rows.length)versions.append(element('p','Aucune version en ligne pour cette session. Clique sur « Enregistrer en ligne » pour créer la première.','studio-hint'));
     } catch(error){fail(error);renderControls();syncSelection();return false}
@@ -236,7 +242,7 @@ export function mountCloudBackups(view,inspect,{localDownload}={}) {
   }
   async function removeSelected() {
     const picked=rows.filter(row=>selected.has(row.id));if(!picked.length)return;
-    if(!catalog.canDelete){setup.open=true;status.textContent='Exécute le script de mise à jour Supabase ci-dessous pour activer la suppression.';return}
+    if(!catalog.canDelete){more.open=true;setup.open=true;status.textContent='La suppression n’est pas encore activée dans la base Supabase. Cette mise à jour se fait une seule fois pour tous tes ordinateurs. Copie le script, ouvre ton projet et exécute-le dans SQL Editor, puis clique sur « Vérifier après la mise à jour ».';return}
     if(engine?.status().state==='saving'){status.textContent='Attends la fin de l’enregistrement avant de supprimer une sauvegarde.';return}
     const before=catalog,campaignId=select.value,account={owner:ctx.user.id,project:ctx.project};
     const release=engine?.hold(),confirm=sheet('archives-delete-backup-confirm','Supprimer les sauvegardes','Confirmation');

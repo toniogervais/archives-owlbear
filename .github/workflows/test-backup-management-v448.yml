@@ -1,7 +1,7 @@
 name: Archives — gestion des sauvegardes
 on:
   push:
-    branches: [main, codex/backup-management-v448]
+    branches: [main, codex/backup-management-v448, codex/backup-management-v475]
     paths: ['src/v71/**', 'src/v63/**', 'tests/*v448*', 'tests/cloud-fixture.cjs', 'sql/archives-cloud-backups-v448.sql', '.github/workflows/test-backup-management-v448.yml']
   workflow_dispatch:
 permissions:

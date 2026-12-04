@@ -18,7 +18,7 @@ export function cloudError(error) {
   return error instanceof Error ? error : Error(error.message || 'Sauvegarde en ligne indisponible.');
 }
 const missingFunction = error => /PGRST202|42883/.test(error?.code || '');
-function managementSetup() { const error=Error('La suppression nécessite la mise à jour Supabase. Ouvre « Activer ou mettre à jour le stockage » et exécute le script une fois.');error.code='SETUP';return error; }
+function managementSetup() { const error=Error('La gestion des anciennes sauvegardes n’est pas encore activée dans ce projet Supabase. La mise à jour se fait une seule fois dans la base, pour tous tes ordinateurs. Ouvre « Activer ou mettre à jour le stockage ».');error.code='SETUP';return error; }
 export function validCloudRecord(row,owner,campaign) {
   return !!row && uuid(row.id) && row.owner_id === owner && row.campaign_id === campaign &&
     Number.isSafeInteger(row.revision) && row.revision > 0 && hash(row.sha256) && hash(row.fingerprint) &&

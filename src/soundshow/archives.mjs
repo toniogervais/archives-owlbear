@@ -1,10 +1,10 @@
 import {button,element,isGM,notice,requireGM,sheet} from '../v63/ui.mjs?v=4590';
 import {isPacket,packet} from '../v56/link.mjs?v=4590';
 import {decodeSession,encodeSession,validSession} from './protocol.mjs?v=017';
-import {mainRemote} from './main-remote.mjs?v=4740';
-import {mountRemote} from './remote.mjs?v=4740';
-import {mountSoundDock} from './sounds-dock.mjs?v=4740';
-import {mountCellMedia} from './cell-media.mjs?v=4740';
+import {mainRemote} from './main-remote.mjs?v=4750';
+import {mountRemote} from './remote.mjs?v=4750';
+import {mountSoundDock} from './sounds-dock.mjs?v=4750';
+import {mountCellMedia} from './cell-media.mjs?v=4750';
 let session=null,player,liveSession=null,infoView=null;const pending=new Map(),roomFrames=new Map();
 const embedded=window.parent!==window;
 let remoteUi=null,linkInfoView=null,soundsDock=null,cellMedia=null,remoteState=null,audienceState=null;
@@ -26,7 +26,7 @@ async function usePlayerSession(value,reopen=false){
   if(isGM()||value!==null&&!validSession(value))return;
   liveSession=value;const epoch=++playerEpoch;
   if(!value&&!player&&!playerLoading)return;
-  if(!playerLoading)playerLoading=import('./player.mjs?v=4740').then(({mountPlayer})=>{
+  if(!playerLoading)playerLoading=import('./player.mjs?v=4750').then(({mountPlayer})=>{
     player=mountPlayer({onState:state=>{
       if(embedded&&!isGM())window.parent.postMessage(packet('owl-soundshow-player-status',{state}),location.origin);
     }});return player;

@@ -24,7 +24,7 @@ export function mountAccount(view,onChange){
  }
  const share=button('Lien pour un autre appareil',async()=>{
   try{
-   const connection=publicConnection({url:document.getElementById('ac-url')?.value,key:document.getElementById('ac-key')?.value}),url=new URL('../../archives.html',import.meta.url);url.search='?resume=1&v=4590';url.hash='archives-cloud='+encodeURIComponent(JSON.stringify(connection));
+   const connection=publicConnection({url:document.getElementById('ac-url')?.value,key:document.getElementById('ac-key')?.value}),url=new URL('../../archives.html',import.meta.url);url.search='?resume=1&v=4750';url.hash='archives-cloud='+encodeURIComponent(JSON.stringify(connection));
    link.value=url.href;link.hidden=false;link.focus();link.select();
    try{await navigator.clipboard.writeText(url.href);message.textContent='Lien copié. Ouvre-le sur l’autre appareil, connecte-toi avec le même compte MJ et choisis « Reprendre la dernière sauvegarde ».'}
    catch{message.textContent='Copie ce lien et ouvre-le sur l’autre appareil. Connecte-toi avec le même compte MJ pour retrouver tes sessions.'}
@@ -33,7 +33,7 @@ export function mountAccount(view,onChange){
  const link=element('textarea');link.id='archives-backup-device-link';link.readOnly=true;link.hidden=true;link.rows=3;link.setAttribute('aria-label','Lien de connexion pour un autre appareil');
  const message=element('p','Ce lien transporte seulement la configuration publique. Le mot de passe du compte MJ reste nécessaire.','studio-hint');message.setAttribute('role','status');detail.append(share,link,message);
  const changed=()=>{if(view.dialog.open)void onChange()};window.addEventListener('archives:cloud-account',changed);
- return {node:detail,open(){detail.open=true},close(){detail.open=false},dispose(){
+ return {node:detail,share(){detail.open=true;share.click()},open(){detail.open=true},close(){detail.open=false},dispose(){
   window.removeEventListener('archives:cloud-account',changed);
   if(panel&&marker?.isConnected){panel.classList.remove('backup-embedded','open');marker.replaceWith(panel);if(config&&configHome?.isConnected){for(const node of [...config.children].slice(1))configHome.before(node);config.remove();configHome.remove()}document.querySelector('.backup-old-campaign-actions')?.classList.remove('backup-old-campaign-actions')}
  }};

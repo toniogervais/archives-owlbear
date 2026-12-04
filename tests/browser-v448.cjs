@@ -42,7 +42,14 @@ async function downloadBytes(download){const stream=await download.createReadStr
   [download]=await Promise.all([gm.waitForEvent('download'),first.getByRole('button',{name:'Télécharger sur cet appareil',exact:true}).click()]);
   restored=await inspectBackup(new Blob([await downloadBytes(download)]));assert.equal(restored.summary.cells,1,'downloading an older selected version preserves its exact content');
   assert.equal(await app(gm).evaluate(()=>DuneApp.getState().nodes.length),3,'downloading does not restore or replace the current campaign');
-  await first.getByRole('checkbox').check();await online(gm).getByRole('button',{name:'Supprimer la sélection (1)',exact:true}).click();
+  // A legacy database remains readable and explains the one-time server update.
+  cloud.setManagement(false);await online(gm).getByRole('button',{name:'Actualiser',exact:true}).click();
+  await online(gm).locator('#archives-backup-storage-status').filter({hasText:'Suppression à activer une seule fois'}).waitFor();
+  await first.getByRole('button',{name:'Supprimer cette version',exact:true}).click();assert.equal(await confirm(gm).count(),0);assert.equal(cloud.versions.length,3);
+  assert.equal(await online(gm).getByRole('link',{name:'Ouvrir mon projet Supabase',exact:true}).getAttribute('href'),'https://supabase.com/dashboard/project/archives/sql/new');
+  cloud.setManagement(true);await online(gm).getByRole('button',{name:'Vérifier après la mise à jour',exact:true}).click();
+  await online(gm).locator('#archives-backup-storage-status').filter({hasText:'Stockage prêt'}).waitFor();
+  await first.getByRole('button',{name:'Supprimer cette version',exact:true}).click();
   await confirm(gm).getByRole('button',{name:'Annuler',exact:true}).click();assert.equal(cloud.versions.length,3);assert.equal(size(cloud),before);
   await online(gm).locator('[data-backup-id="'+originalIds[1]+'"]').getByRole('checkbox').check();
   await online(gm).getByRole('button',{name:'Supprimer la sélection (2)',exact:true}).click();await confirm(gm).getByRole('button',{name:'Supprimer définitivement',exact:true}).click();
@@ -62,6 +69,10 @@ async function downloadBytes(download){const stream=await download.createReadStr
   await online(gm).getByRole('button',{name:'Activer la sauvegarde automatique',exact:true}).click();
   await until(()=>cloud.versions.length===1,'explicit reactivation after full deletion');assert.equal(cloud.versions[0].revision,6);
   assert.ok(!originalIds.includes(cloud.versions[0].id));
+  await online(gm).getByRole('button',{name:'Utiliser un autre ordinateur',exact:true}).click();
+  const deviceURL=await online(gm).getByRole('textbox',{name:'Lien de connexion pour un autre appareil',exact:true}).inputValue();
+  const configuration=JSON.parse(decodeURIComponent(new URL(deviceURL).hash.slice('#archives-cloud='.length)));
+  assert.deepEqual(configuration,{url:'https://archives.supabase.co',key:'sb_publishable_fixture'});assert(!deviceURL.includes('mj@example.test'));
   await gm.screenshot({path:'/tmp/archives-backups-management-v448.png'});
   // The script remains directly selectable when Clipboard permissions are refused.
   await online(gm).getByText('Activer ou mettre à jour le stockage',{exact:true}).click();
